@@ -1,0 +1,63 @@
+# =========================================================
+#  Datos de la empresa (Millennium) — NUNCA se suben
+# =========================================================
+ml/data/*
+!ml/data/README.md
+ml/outputs/
+*.xlsx
+*.xls
+*.parquet
+*.zip
+
+# =========================================================
+#  Claude / herramientas locales
+# =========================================================
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+
+# =========================================================
+#  Secretos y entorno
+# =========================================================
+.env
+.env.*
+!.env.example
+
+# =========================================================
+#  Python (ml/, apps/backend/)
+# =========================================================
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+*.pkl
+*.joblib
+
+# =========================================================
+#  Node / Web (apps/web/)
+# =========================================================
+node_modules/
+.next/
+dist/
+build/
+.vercel/
+.turbo/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# =========================================================
+#  Sistema / editores
+# =========================================================
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/

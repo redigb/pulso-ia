@@ -1,4 +1,4 @@
-# apps/backend — API
+# apps/backend — API de Pulso IA
 
 API en **Python (FastAPI + psycopg 3)** sobre **PostgreSQL**. Sirve al panel web la lista de
 alertas semanales y la ficha por contrato. Deploy en Oracle Cloud o en un VPS.
@@ -49,7 +49,8 @@ app/
     ├── auth/            → login, sesiones, usuario actual y roles (deps.py lo usan los demás módulos)
     ├── alertas/         → lista semanal priorizada, cortes, simulación y ficha por contrato
     ├── gestiones/       → contacto, acuerdo + seguimiento (Sarai), soporte técnico (Yhoy), agenda
-    └── politicas/       → reglas Lego (Y4): motor (reglas.py) y versiones
+    ├── politicas/       → reglas Lego (Y4): motor (reglas.py) y versiones
+    └── usuarios/        → administración de cuentas por invitación (solo admin)
         ├── router.py    → solo HTTP: recibe, llama al servicio, responde
         ├── schemas.py   → modelos de entrada y de respuesta (los ve Swagger)
         ├── servicio.py  → reglas de negocio; no sabe de HTTP (lanza errores de core/errores.py)
@@ -61,14 +62,16 @@ Regla de dependencias: `router → servicio → repo`. Un módulo puede leer el 
 
 ## Endpoints
 
-Documentación interactiva en **`/docs`** (Swagger). Todo, salvo `/auth/login`, `/auth/refresh` y
-`/salud`, requiere `Authorization: Bearer <access_token>`.
+Documentación interactiva en **`/docs`** (Swagger). Todo, salvo `/auth/login`, `/auth/refresh`,
+`/auth/invitacion`, `/auth/activar` y `/salud`, requiere `Authorization: Bearer <access_token>`.
 
 | Método | Ruta | Para qué | Rol |
 |--------|------|----------|-----|
 | POST | `/auth/login` | `{email, password}` → access token (15 min) + cookie de refresh | — |
 | POST | `/auth/refresh` | Nuevo access token con la cookie (rota el refresh) | — |
 | POST | `/auth/logout` | Cierra la sesión | — |
+| POST | `/auth/invitacion` | `{token}` → nombre, email y tipo del enlace (para la pantalla de activación) | — |
+| POST | `/auth/activar` | `{token, password}` → elige la clave con el enlace y deja la sesión iniciada | — |
 | GET | `/auth/me` | Usuario actual | todos |
 | GET | `/cortes` | Semanas disponibles (última corrida de cada corte) | todos |
 | GET | `/alertas` | Lista priorizada. Filtros: `run_id`, `solo_priorizadas`, `estado_senal`, `zona_id`, `buscar`, `limite`, `offset` | todos |
@@ -83,6 +86,13 @@ Documentación interactiva en **`/docs`** (Swagger). Todo, salvo `/auth/login`, 
 | GET | `/politicas/{nombre}` | Política activa (`cobranza-semanal`) | todos |
 | GET | `/politicas/{nombre}/versiones` | Historial de versiones | todos |
 | POST | `/politicas/{nombre}` | Guardar reglas como versión nueva activa | supervisor, admin |
+| GET | `/usuarios` | Cuentas con estado (`activo`, `pendiente`, `bloqueado`, `desactivado`), **en línea**, última actividad y última IP | admin |
+| GET | `/usuarios/{id}/accesos` | Historial de inicios de sesión (exitosos y fallidos) con IP y navegador | admin |
+| POST | `/usuarios` | `{email, nombre, rol}` → crea la cuenta pendiente + token de activación (una sola vez) | admin |
+| PATCH | `/usuarios/{id}` | Cambiar `nombre`, `rol` o `activo` (desactivar cierra sus sesiones) | admin |
+| POST | `/usuarios/{id}/restablecer` | Anula la clave, cierra sesiones y devuelve un enlace nuevo | admin |
+| POST | `/usuarios/{id}/cerrar-sesiones` | Lo saca de todos sus dispositivos **al instante**, sin darlo de baja | admin |
+| POST | `/usuarios/{id}/desbloquear` | Quita el bloqueo por 5 claves incorrectas sin esperar 15 min | admin |
 
 Formato de una regla Lego:
 
@@ -104,6 +114,16 @@ cp .env.example .env              # completar DATABASE_URL y JWT_SECRET
 docker compose up -d              # opcional: Postgres local con migraciones + seed de demo
 uvicorn app.main:app --reload     # http://localhost:8000/docs
 ```
+
+## Pruebas y deploy
+
+```bash
+python -m scripts.migrar --seed-demo     # base de prueba VACÍA (DATABASE_URL) con migraciones + demo
+python -m tests                          # 104 comprobaciones de punta a punta
+```
+
+Cada push a `main` que toque `apps/backend` corre las pruebas en GitHub Actions, construye la imagen
+y la despliega en el VPS. Guía completa en [`deploy/README.md`](deploy/README.md).
 
 ## Datos reales del reto (GPS y cuotas)
 
@@ -127,23 +147,72 @@ python -m scripts.cargar_datos gps                 # archivos → risk.gps_daily
 
 ## Usuarios
 
-No hay registro público: las cuentas se crean por consola. Las contraseñas se generan y se
-muestran **una sola vez**; nunca van al repo.
+No hay registro público. El **admin** gestiona las cuentas desde el panel **por invitación**:
+crea la cuenta y recibe un enlace de un solo uso (vence en 48 h) para pasárselo al usuario, que
+elige su propia clave. Nadie más la conoce. Detalle en [`db/README.md`](db/README.md#flujo-de-login).
+
+**Control:** el admin ve quién está **en línea** (alguna petición en los últimos 5 min), su última
+actividad e IP, y el historial de inicios de sesión, incluidos los fallidos. No se registra qué
+contratos consulta cada uno. En producción, detrás de Caddy, uvicorn debe correr con
+`--proxy-headers --forwarded-allow-ips=<ip del proxy>`; si no, todas las IPs serán la del proxy.
+
+La consola queda **solo para el primer admin** (al desplegar) y para emergencias. Las claves se
+generan y se muestran **una sola vez**; nunca van al repo.
 
 ```bash
+python -m scripts.usuarios crear --email admin@empresa.pe --nombre "Admin" --rol admin   # primer admin
 python -m scripts.usuarios demo                                   # claves para los 3 usuarios del seed
-python -m scripts.usuarios crear --email ana@empresa.pe --nombre "Ana Pérez" --rol analista
 python -m scripts.usuarios clave --email ana@empresa.pe           # nueva clave, desbloquea y cierra sesiones
 python -m scripts.usuarios desactivar --email ana@empresa.pe
 ```
 
 | Rol | Puede |
 |-----|-------|
-| `admin` | Todo |
+| `admin` | Todo, y administrar usuarios (crear, cambiar rol, desactivar, restablecer clave) |
 | `supervisor` | Ver todo, editar gestiones de cualquiera y cambiar las reglas Lego |
 | `analista` | Ver alertas, registrar gestiones y editar las suyas |
+
+## Login desde la web
+
+Dos tokens:
+
+| Token | Dónde vive en la web | Uso | Dura |
+|-------|----------------------|-----|------|
+| Access token (JWT) | En **memoria** (estado de la app), nunca en `localStorage` | Header `Authorization: Bearer …` en cada petición | 15 min |
+| Refresh token | Cookie **httpOnly** que pone la API; la web no la lee | `POST /auth/refresh` para pedir otro access token | 7 días |
+
+1. `POST /auth/login` con `credentials: "include"` → `{access_token, usuario}` + la cookie.
+2. Cada petición lleva `Authorization: Bearer <access_token>`.
+3. Ante un `401`, o al recargar la página: `POST /auth/refresh` con `credentials: "include"` →
+   nuevo `{access_token, usuario}`; se repite la petición. Si el refresh da `401`, ir al login.
+4. `POST /auth/logout` con `credentials: "include"`.
+
+**Producción: la API detrás de un rewrite de Vercel.** Si la web (`*.vercel.app`) llamara
+directo al VPS, la cookie sería de un dominio ajeno y Safari la bloquea. Con un rewrite, para el
+navegador todo es el mismo sitio y no hace falta CORS:
+
+```json
+// apps/web/vercel.json
+{ "rewrites": [{ "source": "/api/:path*", "destination": "https://<dominio-del-vps>/:path*" }] }
+```
+
+y en el `.env` del VPS: `COOKIE_SECURE=true`, `COOKIE_SAMESITE=lax`, `COOKIE_PATH=/api/auth`.
+En local, la web y la API deben usar el mismo host (`localhost:3000` → `localhost:8000`; no
+mezclar `localhost` con `127.0.0.1`, son sitios distintos para la cookie).
 
 ## Configuración
 
 Variables en `.env` (no se sube); plantilla en [`.env.example`](.env.example). En producción:
-`COOKIE_SECURE=true` (HTTPS) y `CORS_ORIGINS` con el dominio de Vercel.
+`COOKIE_SECURE=true` (HTTPS), `DOCS_HABILITADOS=false` y `CORS_ORIGINS` con el dominio de Vercel
+(`*` no se acepta).
+
+## Protección contra fugas de datos
+
+| Dónde | Qué se hace |
+|-------|-------------|
+| Respuestas | Todas llevan `Cache-Control: no-store`, `nosniff`, `X-Frame-Options: DENY` y `Referrer-Policy: no-referrer`: ni el navegador ni un proxy guardan datos de clientes |
+| Errores | `422` sin el valor enviado (no rebota claves ni tokens); `500` solo dice "Error interno" y el detalle queda en el log del servidor; login con un único mensaje y el mismo tiempo de respuesta |
+| Tokens | Nunca en la URL: van en el cuerpo, en una cookie httpOnly o en el `#` del enlace de activación. En la BD solo su hash |
+| Ubicación | Sin coordenadas en la BD: solo la zona diurna (~11 km). Zonas con < 5 contratos ocultas en lista, ficha, mapa y filtro; las reglas Lego no pueden usar la zona. `risk.gps_positions` (del esquema del modelo) debe quedar **vacía** |
+| Repo | `.env`, `ml/data/` (Excel, GPS) y `.venv` ignorados; el token de Millennium nunca estuvo en el historial de git |
+| Base | Postgres solo en `127.0.0.1` en local |

@@ -15,6 +15,10 @@ _HASH_FALSO = _ph.hash("contraseña-inexistente-para-igualar-tiempos")
 MAX_INTENTOS = 5
 MINUTOS_BLOQUEO = 15
 COOKIE_REFRESH = "refresh_token"
+# Valor de password_hash para un usuario que aún no eligió su clave. No es un hash argon2
+# válido, así que verificar_password siempre da False: no puede iniciar sesión.
+PASSWORD_PENDIENTE = "!pendiente"
+LARGO_MINIMO_PASSWORD = 10
 
 
 def hash_password(password: str) -> str:
@@ -36,6 +40,7 @@ def crear_access_token(usuario_id: int, rol: str) -> str:
         "rol": rol,
         "typ": "access",
         "iat": ahora,
+        "ems": int(ahora.timestamp() * 1000),  # emisión en ms: "cerrar sesiones" corta aun en el mismo segundo
         "exp": ahora + timedelta(minutes=s.jwt_access_minutos),
     }
     return jwt.encode(payload, s.jwt_secret, algorithm="HS256")
@@ -51,11 +56,16 @@ def leer_access_token(token: str) -> dict:
     return payload
 
 
-def nuevo_refresh_token() -> tuple[str, str]:
-    """Devuelve (token para la cookie, hash SHA-256 en hex para la BD)."""
+def nuevo_token() -> tuple[str, str]:
+    """Token aleatorio de 256 bits: (valor para el cliente, hash SHA-256 en hex para la BD).
+    Lo usan los refresh tokens y los enlaces de invitación."""
     token = secrets.token_urlsafe(32)
-    return token, hash_refresh_token(token)
+    return token, hash_token(token)
 
 
-def hash_refresh_token(token: str) -> str:
+def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+nuevo_refresh_token = nuevo_token
+hash_refresh_token = hash_token

@@ -1,4 +1,5 @@
-"""Gestión de cuentas del panel (no hay registro público). Usa DATABASE_URL del .env.
+"""Cuentas por consola: SOLO para crear el primer admin al desplegar y para emergencias.
+El día a día se hace desde el panel (módulo usuarios: alta por invitación). Usa DATABASE_URL del .env.
 
     python -m scripts.usuarios crear --email ana@empresa.pe --nombre "Ana Pérez" --rol analista
     python -m scripts.usuarios clave --email ana@empresa.pe          # nueva contraseña + desbloqueo
@@ -71,6 +72,7 @@ def main() -> None:
             if usuario_id is None:
                 sys.exit(f"No existe el usuario {email}")
             repo.revocar_sesiones_de_usuario(conn, usuario_id)
+            repo.anular_invitaciones(conn, usuario_id)
             print(f"Desactivado {email}")
             return
         else:  # demo

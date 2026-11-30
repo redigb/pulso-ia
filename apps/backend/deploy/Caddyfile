@@ -1,0 +1,18 @@
+# Proxy HTTPS delante de la API. Caddy obtiene y renueva el certificado solo (Let's Encrypt).
+# El dominio llega de DOMINIO_API en ~/pulso-ia/.env (p. ej. api.147-224-236-134.sslip.io).
+{$DOMINIO_API} {
+    encode zstd gzip
+
+    request_body {
+        max_size 1MB        # la API solo recibe JSON chico
+    }
+
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
+
+    reverse_proxy api:8000 {
+        header_down -Via
+    }
+}

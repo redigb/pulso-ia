@@ -1,0 +1,84 @@
+# Producción en el VPS. GitHub Actions copia este archivo y el Caddyfile a ~/pulso-ia y hace pull + up.
+# Los secretos viven SOLO en ~/pulso-ia/.env del servidor (plantilla: deploy/.env.example).
+#
+#   caddy   → único servicio expuesto (80/443): HTTPS automático → api:8000
+#   api     → FastAPI; sin puertos publicados, solo la ve Caddy por la red interna
+#   migrar  → aplica migraciones pendientes y el usuario mínimo de la API; luego termina
+#   db      → Postgres 15; sin puertos publicados
+name: pulso-ia
+
+x-imagen: &imagen ${API_IMAGE:-ghcr.io/redigb/pulso-ia-api:latest}
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMINIO_API: ${DOMINIO_API:?falta DOMINIO_API en .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data          # certificados: no borrar (Let's Encrypt limita las emisiones)
+      - caddy_config:/config
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [interna]
+
+  api:
+    image: *imagen
+    restart: unless-stopped
+    # Solo sus variables: la API nunca recibe DB_ADMIN_PASSWORD (por eso no se usa env_file).
+    environment:
+      DATABASE_URL: postgresql://pulso_api:${API_DB_PASSWORD}@db:5432/pulso
+      JWT_SECRET: ${JWT_SECRET:?falta JWT_SECRET en .env}
+      JWT_ACCESS_MINUTOS: ${JWT_ACCESS_MINUTOS:-15}
+      REFRESH_DIAS: ${REFRESH_DIAS:-7}
+      INVITACION_HORAS: ${INVITACION_HORAS:-48}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      COOKIE_SAMESITE: ${COOKIE_SAMESITE:-lax}
+      COOKIE_PATH: ${COOKIE_PATH:-/api/auth}
+      CORS_ORIGINS: ${CORS_ORIGINS:?falta CORS_ORIGINS en .env}
+      DOCS_HABILITADOS: ${DOCS_HABILITADOS:-false}
+    depends_on:
+      migrar: { condition: service_completed_successfully }
+    networks: [interna]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+
+  migrar:
+    image: *imagen
+    command: ["python", "-m", "scripts.migrar", "--rol-api", "pulso_api"]
+    environment:
+      DATABASE_URL: postgresql://pulso_admin:${DB_ADMIN_PASSWORD}@db:5432/pulso
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?falta API_DB_PASSWORD en .env}
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [interna]
+    restart: "no"
+
+  db:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pulso_admin
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?falta DB_ADMIN_PASSWORD en .env}
+      POSTGRES_DB: pulso
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [interna]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pulso_admin -d pulso"]
+      interval: 5s
+      retries: 20
+
+networks:
+  interna:
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

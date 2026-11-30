@@ -1,6 +1,7 @@
-# unamed-proyect
+# Pulso IA
 
-> Nombre temporal. Cuando el equipo elija el nombre, se renombran el repo y la carpeta.
+> Cobranza preventiva: anticipa qué contratos de leasing llegarán a 7+ días de atraso, explica por
+> qué y ayuda a cobranzas a actuar a tiempo.
 
 **Hack[CIS] UNI 2026 · Track Fintech · Reto Millennium**
 
@@ -12,33 +13,81 @@ llegarán a **7+ días de atraso**, y decirle a cobranzas el **motivo** y la **a
 
 Detalle en [`docs/ideas/`](docs/ideas/).
 
+## La solución
+
+Un solo prototipo: **una lista de alertas semanal y una ficha por contrato**.
+
+| Pieza | Aporte |
+|-------|--------|
+| Modelo híbrido de pagos + movilidad que estima el riesgo | Leo (L4) |
+| Reglas Lego para ajustar la priorización desde el panel | Yhoy (Y4) |
+| Agente que revisa la evidencia y explica cada alerta | Leo (L5) |
+| Alerta semanal para priorizar los contratos con riesgo | Renzo |
+| Ficha para registrar el acuerdo con el cliente y su fecha de seguimiento | Sarai |
+| Indicador que distingue falta de señal GPS de una caída real de actividad | Leo |
+| Apoyo técnico si el cliente confirma una avería | Yhoy |
+
+Flujo completo, del modelo al usuario, en [`apps/backend/README.md`](apps/backend/README.md).
+
+## Estado (entrega: 2 dic 2026)
+
+| Parte | Estado |
+|-------|--------|
+| Base de datos (auth · risk · cobranza) | ✅ Hecha, con seed de demo |
+| API: alertas, reglas Lego, ficha, gestiones, mapa por zonas | ✅ Hecha y probada (47 comprobaciones) |
+| Login y roles (admin, supervisor, analista) | ✅ Hecho |
+| Ingesta de datos reales (Excel + GPS de la API de Millennium) | 🔄 Contratos cargados; GPS de 4–31 oct descargándose |
+| Modelo de riesgo (L4) | 🔄 En curso (equipo de ML) |
+| Agente que explica cada alerta (L5) | ⏳ Por hacer (opcional) |
+| Web (lista, ficha, mapa, reglas) | ⏳ Por hacer |
+| Deploy (API en VPS + web en Vercel) | ⏳ Por hacer |
+
 ## Estructura del monorepo
 
 ```
 .
 ├── apps/
-│   ├── web/        → Panel web para cobranzas (Vercel)
-│   └── backend/    → API en Python + Postgres (Oracle Cloud o VPS)
-├── ml/             → Datos, notebooks y modelo de riesgo (Python)
-│   ├── data/       → Data del reto (IGNORADA por git)
-│   ├── notebooks/  → Notebook reproducible
-│   └── src/        → Código reutilizable (carga de datos, features, modelo)
+│   ├── web/              → Panel web para cobranzas (Vercel)
+│   └── backend/          → API · FastAPI + PostgreSQL
+│       ├── app/          → código de la API (core + módulos auth, alertas, gestiones, politicas)
+│       ├── db/           → migraciones, seeds de demo y docker-compose
+│       └── scripts/      → usuarios, descarga del GPS y carga de datos reales
+├── ml/                   → Datos, notebooks y modelo de riesgo (Python)
+│   ├── data/             → Data del reto (IGNORADA por git)
+│   ├── notebooks/        → Notebook reproducible
+│   └── src/              → Código reutilizable (carga de datos, features, modelo)
 └── docs/
-    └── ideas/      → Plantillas de design thinking de cada integrante
+    └── ideas/            → Plantillas de design thinking de cada integrante
 ```
 
 Cada carpeta tiene su propio `README.md`.
 
-## Stack (propuesto)
+## Empezar rápido (backend con datos de demo)
 
-| Capa      | Tecnología                         | Estado        |
-|-----------|------------------------------------|---------------|
-| Diseño    | Figma                              | Definido      |
-| Web       | Por definir · deploy en **Vercel** | Por definir   |
-| Backend   | **Python** (framework por definir) | Por definir   |
-| Base de datos | **PostgreSQL**                 | Definido      |
-| Infra backend | Oracle Cloud o un VPS disponible | Por definir |
-| ML        | Python · pandas · (modelo por definir) | En curso  |
+```bash
+cd apps/backend
+docker compose up -d                                   # Postgres con el esquema y datos ficticios
+python -m venv .venv && .venv/Scripts/activate         # Linux/Mac: source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env                                   # completar JWT_SECRET
+python -m scripts.usuarios demo                        # claves de admin, supervisor y analista
+uvicorn app.main:app --reload                          # http://localhost:8000/docs
+```
+
+**Equipo de ML:** lo que el modelo debe escribir en la base está en
+[`apps/backend/db/README.md`](apps/backend/db/README.md) → *Contrato con el modelo*. El GPS
+disponible va del **1 sep al 31 oct 2026** (hora de Lima); el corte del reto es el **1 nov**.
+
+## Stack
+
+| Capa      | Tecnología                                 | Estado      |
+|-----------|--------------------------------------------|-------------|
+| Diseño    | Figma                                      | Definido    |
+| Web       | Por definir · deploy en **Vercel**         | Por hacer   |
+| Backend   | **Python 3.12 · FastAPI · psycopg 3**      | Hecho       |
+| Base de datos | **PostgreSQL 15** (Docker en local)    | Hecho       |
+| Infra backend | VPS con Docker + Caddy (HTTPS)         | Por hacer   |
+| ML        | Python · pandas · (modelo por definir)     | En curso    |
 
 ## ⚠️ Datos: lee esto antes de empezar
 
@@ -50,7 +99,10 @@ por seguridad: `ml/data/` está en el `.gitignore`.
 
 - No subas CSV/Excel con datos reales, ni capturas con datos de clientes.
 - Limpia las salidas de los notebooks antes de hacer commit (pueden mostrar filas reales).
-- Secretos en `.env` (nunca se sube). Comparte un `.env.example` sin valores.
+- Secretos en `.env` (nunca se sube). Comparte un `.env.example` sin valores. El token de la API de
+  GPS de Millennium es **confidencial**: solo va en `apps/backend/.env`.
+- **Privacidad:** no intentes identificar clientes ni reconstruir domicilios o rutinas. La base no
+  guarda coordenadas; el mapa solo muestra zonas de ~11 km con 5 o más contratos.
 
 ## Reglas del equipo
 

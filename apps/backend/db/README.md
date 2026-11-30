@@ -6,19 +6,22 @@ divide en tres módulos (un schema cada uno):
 | Migración | Schema | Módulo | Aporte del equipo |
 |-----------|--------|--------|-------------------|
 | `001_usuarios_y_login.sql` | `public` | Usuarios, roles y sesiones | Login del panel |
+| `005_invitaciones.sql` | `public` | Enlaces de activación y restablecimiento | Alta de usuarios desde el panel |
+| `006_actividad_y_accesos.sql` | `public` | Última actividad e IP; historial de inicios de sesión | Control de usuarios (admin) |
+| `007_cierre_de_sesiones.sql` | `public` | `usuarios.sesiones_cerradas_en`: corta al instante los access tokens ya emitidos | Control de usuarios (admin) |
 | `002_risk.sql` | `risk` | Contratos, cuotas, GPS, features, modelo, predicciones, agente | Modelo híbrido pagos + movilidad (L4) · Reglas Lego en `policy_versions.rules` (Y4) · Agente que explica (L5) |
 | `003_cobranza.sql` | `cobranza` | Gestiones, acuerdos, soporte técnico y la vista `alertas` | Alerta semanal priorizada (Renzo) · Acuerdo + fecha de seguimiento (Sarai) · Señal GPS vs caída real (Leo) · Apoyo técnico por avería (Yhoy) |
 
 ```
 db/
-├── migrations/      → esquema (001 auth · 002 risk · 003 cobranza · 004 zona diurna), en orden numérico
+├── migrations/      → esquema (001 auth · 002 risk · 003 cobranza · 004 zona diurna · 005 invitaciones · 006 actividad · 007 cierre de sesiones), en orden numérico
 ├── seeds/
 │   ├── 001_demo.sql → datos FICTICIOS para desarrollar sin el modelo (no correr en producción)
 │   └── 002_demo_gps.sql → GPS ficticio (zonas e indicadores) para la ficha y el mapa
 └── docker-init.sh   → lo usa docker-compose para aplicar migraciones + seed
 ```
 
-Las migraciones no se editan una vez compartidas: un cambio es un archivo nuevo (`005_...sql`).
+Las migraciones no se editan una vez compartidas: un cambio es un archivo nuevo (`008_...sql`).
 Cada una es una transacción: si falla, no deja nada a medias. Volver a correrla da error (no
 duplica nada).
 
@@ -95,6 +98,8 @@ distancia 7d/28d < 0.6 → `caida_actividad`. El equipo de ML debe confirmarlos.
 
 ```
 roles 1 ──── * usuarios 1 ──── * sesiones
+                    1
+                    └──── * invitaciones
 ```
 
 | Tabla | Para qué |
@@ -102,6 +107,9 @@ roles 1 ──── * usuarios 1 ──── * sesiones
 | `roles` | Catálogo fijo: `admin`, `supervisor`, `analista`. |
 | `usuarios` | Personal de cobranzas que usa el panel. Email único en minúsculas, contraseña como hash **argon2id**, `activo` para dar de baja sin borrar, contador de intentos y bloqueo temporal. |
 | `sesiones` | Un refresh token por fila (solo su hash SHA-256), con expiración y revocación. Permite cerrar sesión y cerrar todas las sesiones de un usuario. |
+| `actividad_usuarios` | Última petición e IP de cada usuario (se escribe como máximo 1 vez por minuto o si cambia la IP). Con esto se sabe quién está en línea. |
+| `accesos` | Un registro por intento de inicio de sesión de una cuenta existente: `exitoso`, `activacion`, `clave_incorrecta`, `bloqueado` o `inactivo`, con IP y navegador. |
+| `invitaciones` | Enlace de un solo uso para elegir la clave (`activacion` o `restablecer`). Solo su hash SHA-256; vence en 48 h; como máximo uno pendiente por usuario. |
 
 | Rol | Puede |
 |-----|-------|
@@ -112,6 +120,20 @@ roles 1 ──── * usuarios 1 ──── * sesiones
 ## Flujo de login
 
 No hay registro público: es una herramienta interna, así que un `admin` crea las cuentas.
+
+**Alta y restablecimiento por invitación** (nadie, ni el admin, conoce la clave del usuario):
+
+1. El admin crea la cuenta en el panel (`POST /usuarios`): queda **pendiente**, con
+   `password_hash = '!pendiente'` (no es un hash argon2 válido, así que no puede iniciar sesión).
+2. La API devuelve un token de un solo uso **una vez**. La web arma el enlace
+   `<web>/activar#<token>` (en el fragmento `#`, que no viaja a ningún servidor ni queda en logs) y
+   el admin se lo pasa al usuario.
+3. El usuario abre el enlace: `POST /auth/invitacion` muestra su nombre y email, y
+   `POST /auth/activar` guarda la clave que elige (mínimo 10 caracteres, sin su email) y deja la
+   sesión iniciada.
+4. **Restablecer** (`POST /usuarios/{id}/restablecer`): anula la clave actual, cierra sus sesiones y
+   emite un enlace nuevo. Cada enlace nuevo anula el anterior.
+5. La consola (`python -m scripts.usuarios crear …`) queda solo para el **primer admin** y emergencias.
 
 1. **`POST /auth/login`** con `{ email, password }`.
    - El email se pasa a minúsculas y se busca el usuario.
@@ -129,7 +151,11 @@ No hay registro público: es una herramienta interna, así que un `admin` crea l
 3. **`POST /auth/refresh`**: cuando vence el access token. Se busca la sesión por el hash de la cookie;
    si está vigente, se **revoca** y se crea una nueva (rotación) con un access token nuevo.
 4. **`POST /auth/logout`**: revoca la sesión actual y borra la cookie.
-5. **Desactivar un usuario**: `activo = false` y se revocan todas sus sesiones vigentes.
+5. **Desactivar un usuario**: `activo = false`, se revocan todas sus sesiones y se anula su enlace pendiente.
+   **Cerrar sesiones** (también al desactivar o restablecer): además de revocar los refresh tokens se fija
+   `sesiones_cerradas_en`, y la API rechaza todo access token emitido antes (claim `ems`, en ms). El corte
+   es inmediato, aunque el usuario esté en línea con un token de 15 min aún vigente.
+   Un admin no puede desactivarse ni quitarse el rol a sí mismo: siempre queda al menos un admin.
 
 ## Variables de entorno (para `.env.example`)
 
@@ -142,5 +168,5 @@ No hay registro público: es una herramienta interna, así que un `admin` crea l
 
 ## Pendiente
 
-- Script para crear el primer `admin` (la contraseña no va en el repo).
-- Recuperación de contraseña: por ahora la restablece un admin.
+- "Olvidé mi contraseña" sin pasar por el admin: requiere un servicio de correo.
+- En producción: SSO con la cuenta corporativa de Millennium (Microsoft Entra o Google Workspace).

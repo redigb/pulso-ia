@@ -1,0 +1,2 @@
+# Los scripts de shell corren en Linux (Docker): siempre LF
+*.sh text eol=lf

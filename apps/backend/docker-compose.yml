@@ -1,0 +1,25 @@
+# Base de datos local para desarrollo (Postgres 15 + migraciones + seed de demo).
+#   docker compose up -d        → levanta y, la primera vez, crea el esquema
+#   docker compose down -v      → borra todo (vuelve a aplicar migraciones al subir)
+# Conexión: postgresql://millennium:millennium@localhost:5433/millennium
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: millennium
+      POSTGRES_PASSWORD: millennium   # solo desarrollo local
+      POSTGRES_DB: millennium
+      SEED_DEMO: "1"                  # 0 = sin datos de demo
+    ports:
+      - "5433:5432"                   # 5433 para no chocar con un Postgres ya instalado
+    volumes:
+      - ./db:/db:ro
+      - ./db/docker-init.sh:/docker-entrypoint-initdb.d/00-init.sh:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U millennium -d millennium"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:

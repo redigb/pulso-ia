@@ -8,6 +8,7 @@ from app.modulos.alertas.schemas import (
     EstadoSenal,
     Ficha,
     ListaAlertas,
+    MapaZonas,
     Simulacion,
     SimulacionIn,
 )
@@ -37,10 +38,18 @@ def listar_alertas(
     buscar: str | None = Query(None, max_length=20, description="Código de cliente o placa"),
     limite: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
+    zona_id: str | None = Query(None, pattern=r"^-?[0-9]+_-?[0-9]+$", description="Al tocar una zona del mapa"),
 ):
     """Lista semanal priorizada (Renzo) con el indicador de señal (Leo), ordenada por el rank
     que resulta de aplicar las reglas Lego activas (Y4) al riesgo del modelo (L4)."""
-    return servicio.listar(conn, run_id, solo_priorizadas, estado_senal, buscar, limite, offset)
+    return servicio.listar(conn, run_id, solo_priorizadas, estado_senal, buscar, limite, offset, zona_id)
+
+
+@router.get("/alertas/zonas", response_model=MapaZonas)
+def mapa_zonas(conn: Conn, _: UsuarioActual, run_id: int | None = None):
+    """Mapa por zonas (~11 km): un círculo por zona con contratos y alertas priorizadas.
+    Zonas con menos de 5 contratos se agrupan en 'otras_zonas'. Nunca hay posiciones reales."""
+    return servicio.mapa(conn, run_id)
 
 
 @router.post("/alertas/simular", response_model=Simulacion)

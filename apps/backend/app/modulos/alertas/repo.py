@@ -10,7 +10,7 @@ _COLUMNAS_ALERTA = """
     risk_level, risk_rank, evidence_quality, feature_contributions,
     gps_coverage_7d, distance_ratio_7d_28d, estado_senal,
     explicacion_agente, recomendacion_agente, incertidumbre_agente,
-    ultima_gestion_en, ultima_gestion_resultado, proximo_seguimiento, soporte_estado
+    ultima_gestion_en, ultima_gestion_resultado, proximo_seguimiento, soporte_estado, zona_id
 """
 
 _CORRIDA_OK = "run_type = 'inference' AND run_status = 'success'"
@@ -81,4 +81,50 @@ def cuotas_recientes(conn: Connection, client_code: str, limite: int = 12) -> li
              AND source_cutoff = (SELECT max(source_cutoff) FROM risk.installments WHERE client_code = %(c)s)
            ORDER BY installment_number DESC LIMIT %(lim)s""",
         {"c": client_code, "lim": limite},
+    ).fetchall()
+
+
+# --- GPS sin ubicación (indicadores para la ficha) ----------------------------------------
+
+def indicadores_gps(conn: Connection, vehicle_code: str, cutoff_at) -> dict:
+    """Resumen de los 28 días antes del corte, con los últimos 7 contra los 21 anteriores."""
+    return conn.execute(
+        """WITH ventana AS (
+               SELECT d.*, d.observation_date >= (%(corte)s AT TIME ZONE 'America/Lima')::date - 7 AS ultima_semana
+               FROM risk.gps_daily d
+               WHERE d.vehicle_code = %(v)s
+                 AND d.observation_date >= (%(corte)s AT TIME ZONE 'America/Lima')::date - 28
+                 AND d.observation_date <  (%(corte)s AT TIME ZONE 'America/Lima')::date
+           ), eventos AS (
+               SELECT e.event_type, e.event_subtype
+               FROM risk.gps_events e
+               WHERE e.vehicle_code = %(v)s
+                 AND e.occurred_at >= %(corte)s - interval '28 days' AND e.occurred_at < %(corte)s
+           )
+           SELECT count(*)                                                     AS dias_con_datos,
+                  round(avg(distance_km)::numeric, 1)                          AS km_por_dia,
+                  round(avg(distance_km) FILTER (WHERE ultima_semana)::numeric, 1)     AS km_por_dia_ultimos_7,
+                  round(avg(distance_km) FILTER (WHERE NOT ultima_semana)::numeric, 1) AS km_por_dia_previos_21,
+                  round(avg(driving_minutes)::numeric)                         AS minutos_manejo_por_dia,
+                  round(avg(estimated_coverage_ratio)::numeric, 3)             AS cobertura_promedio,
+                  count(*) FILTER (WHERE estimated_coverage_ratio < 0.25)      AS dias_casi_sin_senal,
+                  (SELECT count(*) FROM eventos WHERE event_subtype ~* 'manipulac|desconectad') AS eventos_manipulacion,
+                  (SELECT count(*) FROM eventos WHERE event_type = 'offline_duration')          AS eventos_fuera_de_linea,
+                  (SELECT count(*) FROM eventos WHERE event_type = 'overspeed')                 AS eventos_exceso_velocidad
+           FROM ventana""",
+        {"v": vehicle_code, "corte": cutoff_at},
+    ).fetchone()
+
+
+def serie_gps(conn: Connection, vehicle_code: str, cutoff_at) -> list[dict]:
+    """Km y cobertura por día (28 días antes del corte), para un gráfico pequeño en la ficha."""
+    return conn.execute(
+        """SELECT observation_date AS fecha, round(distance_km::numeric, 1) AS km,
+                  round(estimated_coverage_ratio::numeric, 3) AS cobertura
+           FROM risk.gps_daily
+           WHERE vehicle_code = %(v)s
+             AND observation_date >= (%(corte)s AT TIME ZONE 'America/Lima')::date - 28
+             AND observation_date <  (%(corte)s AT TIME ZONE 'America/Lima')::date
+           ORDER BY observation_date""",
+        {"v": vehicle_code, "corte": cutoff_at},
     ).fetchall()

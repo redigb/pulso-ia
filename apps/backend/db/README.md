@@ -11,13 +11,14 @@ divide en tres módulos (un schema cada uno):
 
 ```
 db/
-├── migrations/      → esquema (001 auth · 002 risk · 003 cobranza), en orden numérico
+├── migrations/      → esquema (001 auth · 002 risk · 003 cobranza · 004 zona diurna), en orden numérico
 ├── seeds/
-│   └── 001_demo.sql → datos FICTICIOS para desarrollar sin el modelo (no correr en producción)
+│   ├── 001_demo.sql → datos FICTICIOS para desarrollar sin el modelo (no correr en producción)
+│   └── 002_demo_gps.sql → GPS ficticio (zonas e indicadores) para la ficha y el mapa
 └── docker-init.sh   → lo usa docker-compose para aplicar migraciones + seed
 ```
 
-Las migraciones no se editan una vez compartidas: un cambio es un archivo nuevo (`004_...sql`).
+Las migraciones no se editan una vez compartidas: un cambio es un archivo nuevo (`005_...sql`).
 Cada una es una transacción: si falla, no deja nada a medias. Volver a correrla da error (no
 duplica nada).
 

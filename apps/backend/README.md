@@ -71,9 +71,10 @@ Documentación interactiva en **`/docs`** (Swagger). Todo, salvo `/auth/login`, 
 | POST | `/auth/logout` | Cierra la sesión | — |
 | GET | `/auth/me` | Usuario actual | todos |
 | GET | `/cortes` | Semanas disponibles (última corrida de cada corte) | todos |
-| GET | `/alertas` | Lista priorizada. Filtros: `run_id`, `solo_priorizadas`, `estado_senal`, `buscar`, `limite`, `offset` | todos |
+| GET | `/alertas` | Lista priorizada. Filtros: `run_id`, `solo_priorizadas`, `estado_senal`, `zona_id`, `buscar`, `limite`, `offset` | todos |
+| GET | `/alertas/zonas` | Mapa: un círculo por zona diurna (~11 km) con contratos y priorizadas; zonas con < 5 contratos van a `otras_zonas` | todos |
 | POST | `/alertas/simular` | Vista previa de reglas: quién entra y quién sale | todos |
-| GET | `/contratos/{client_code}` | Ficha: alerta, motivo, explicación, historial, cuotas, gestiones | todos |
+| GET | `/contratos/{client_code}` | Ficha: alerta, motivo, explicación, historial, cuotas, gestiones e indicadores GPS de 28 días (sin ubicación) | todos |
 | POST | `/gestiones` | Registrar contacto; con `acuerdo` (si resultado = `acuerdo`) o `soporte` (si `averia_confirmada`) | todos |
 | PATCH | `/acuerdos/{id}` | Cambiar estado, seguimiento o detalle | analista (los suyos), supervisor, admin |
 | PATCH | `/soportes/{id}` | Cambiar estado del soporte técnico | analista (los suyos), supervisor, admin |
@@ -103,6 +104,26 @@ cp .env.example .env              # completar DATABASE_URL y JWT_SECRET
 docker compose up -d              # opcional: Postgres local con migraciones + seed de demo
 uvicorn app.main:app --reload     # http://localhost:8000/docs
 ```
+
+## Datos reales del reto (GPS y cuotas)
+
+Confidenciales: solo para el equipo y solo para el reto. El token va en `.env` como
+`MILLENNIUM_API_KEY` y nunca se sube. Se usan las dependencias de `requirements-ingesta.txt`.
+
+```bash
+python -m scripts.descargar_gps                    # API de Millennium → ml/data/raw/gps (4–31 oct, retoma sola)
+python -m scripts.cargar_datos contratos           # Excel → risk.contracts + risk.installments
+python -m scripts.cargar_datos gps                 # archivos → risk.gps_daily + risk.gps_events
+```
+
+- El token solo da datos del **1 sep al 31 oct (hora de Lima)**; el 1 nov responde `invalid_range`.
+- Cada petición es una unidad × un día (~4 MB, ~6 s). El cuello de botella es el servidor, no el
+  límite de 240/min: las 4 semanas tardan unas 4 h con 20 en paralelo.
+- **Privacidad:** los datos prohíben reconstruir domicilios o rutinas. No se guardan coordenadas,
+  direcciones ni nombres; de la ubicación solo queda la **zona diurna** (celda de ~11 km más
+  frecuente entre 06:00 y 20:00), y la API oculta las zonas con menos de 5 contratos.
+- Conviene cargar los datos reales en una base aparte (p. ej. `millennium_real`) para no
+  mezclarlos con el seed de demo.
 
 ## Usuarios
 

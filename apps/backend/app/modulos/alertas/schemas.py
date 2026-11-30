@@ -52,6 +52,8 @@ class AlertaBase(BaseModel):
     ultima_gestion_resultado: str | None
     proximo_seguimiento: date | None
     soporte_estado: str | None
+    # Zona diurna de operación (celda ~11 km). None si no hay datos o la zona tiene < 5 contratos.
+    zona_id: str | None = None
 
 
 class Alerta(AlertaBase):
@@ -112,6 +114,27 @@ class Cuota(BaseModel):
     source_cutoff: date
 
 
+class IndicadoresGps(BaseModel):
+    """Los 28 días antes del corte, sin ninguna ubicación (Leo: señal vs actividad real)."""
+
+    dias_con_datos: int
+    km_por_dia: float | None
+    km_por_dia_ultimos_7: float | None
+    km_por_dia_previos_21: float | None
+    minutos_manejo_por_dia: float | None
+    cobertura_promedio: float | None = Field(description="Fracción de franjas de 10 min con señal")
+    dias_casi_sin_senal: int = Field(description="Días con cobertura < 25 %")
+    eventos_manipulacion: int = Field(description="Posible manipulación o energía externa desconectada")
+    eventos_fuera_de_linea: int
+    eventos_exceso_velocidad: int
+
+
+class PuntoGps(BaseModel):
+    fecha: date
+    km: float | None
+    cobertura: float | None
+
+
 class Ficha(BaseModel):
     contrato: Contrato
     corrida: ResumenCorrida
@@ -119,3 +142,28 @@ class Ficha(BaseModel):
     historial: list[AlertaBase] = Field(description="Últimos cortes, del más reciente al más antiguo")
     cuotas: list[Cuota]
     gestiones: list[GestionConGestor]
+    gps: IndicadoresGps
+    serie_gps: list[PuntoGps]
+
+
+class Zona(BaseModel):
+    zona_id: str
+    centro_lat: float = Field(description="Centro de la celda, no una posición real")
+    centro_lng: float
+    contratos: int
+    priorizadas: int
+    riesgo_promedio: float
+
+
+class OtrasZonas(BaseModel):
+    contratos: int
+    priorizadas: int
+
+
+class MapaZonas(BaseModel):
+    run_id: int
+    cutoff_at: datetime
+    zonas: list[Zona]
+    otras_zonas: OtrasZonas = Field(description="Contratos sin zona o en zonas con menos del mínimo")
+    min_contratos_por_zona: int
+    tamano_celda_km: int

@@ -1,12 +1,13 @@
 """Une la salida del modelo (L4, L5) con la política activa (reglas Lego, Y4) para armar la
 lista semanal (Renzo) y la ficha por contrato."""
 
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, field
 
 from psycopg import Connection
 
 from app.core.errores import NoEncontrado
-from app.modulos.alertas import repo
+from app.modulos.alertas import repo, zonas
 from app.modulos.gestiones import repo as gestiones_repo
 from app.modulos.politicas import repo as politicas_repo
 from app.modulos.politicas.reglas import Regla, aplicar
@@ -17,6 +18,7 @@ class Priorizacion:
     corrida: dict
     politica: dict
     filas: list[dict]  # ordenadas por rank, con puntaje, reglas_aplicadas y priorizada
+    zonas_visibles: Counter = field(default_factory=Counter)  # zona → contratos (solo las ≥ mínimo)
 
     def resumen(self) -> dict:
         return {
@@ -56,7 +58,7 @@ def priorizar(
         ratio if ratio is not None else float(politica["prioritization_ratio"]),
         politica["rounding_rule"],
     )
-    return Priorizacion(corrida, politica, filas)
+    return Priorizacion(corrida, politica, filas, zonas.ocultar_zonas_pequenas(filas))
 
 
 def listar(
@@ -67,6 +69,7 @@ def listar(
     buscar: str | None,
     limite: int,
     offset: int,
+    zona_id: str | None = None,
 ) -> dict:
     p = priorizar(conn, run_id)
     filas = p.filas
@@ -74,6 +77,8 @@ def listar(
         filas = [f for f in filas if f["priorizada"]]
     if estado_senal:
         filas = [f for f in filas if f["estado_senal"] == estado_senal]
+    if zona_id:  # al tocar un círculo del mapa
+        filas = [f for f in filas if f["zona_id"] == zona_id]
     if buscar:
         q = buscar.strip().upper()
         filas = [f for f in filas if q in f["client_code"] or q in f["vehicle_code"]]
@@ -99,11 +104,28 @@ def ficha(conn: Connection, client_code: str, run_id: int | None) -> dict:
     if contrato is None:
         raise NoEncontrado("Contrato no encontrado")
     p = priorizar(conn, run_id)
+    historial = repo.historial_de_contrato(conn, client_code)
+    for h in historial:  # misma regla de privacidad que la lista
+        if h["zona_id"] not in p.zonas_visibles:
+            h["zona_id"] = None
+    corte = p.corrida["cutoff_at"]
     return {
         "contrato": contrato,
         "corrida": p.resumen(),
         "alerta": next((f for f in p.filas if f["client_code"] == client_code), None),
-        "historial": repo.historial_de_contrato(conn, client_code),
+        "historial": historial,
         "cuotas": repo.cuotas_recientes(conn, client_code),
         "gestiones": gestiones_repo.listar_de_contrato(conn, client_code),
+        "gps": repo.indicadores_gps(conn, contrato["vehicle_code"], corte),
+        "serie_gps": repo.serie_gps(conn, contrato["vehicle_code"], corte),
+    }
+
+
+def mapa(conn: Connection, run_id: int | None) -> dict:
+    """Círculos por zona diurna para la vista de mapa. Sin posiciones individuales."""
+    p = priorizar(conn, run_id)
+    return {
+        "run_id": p.corrida["run_id"],
+        "cutoff_at": p.corrida["cutoff_at"],
+        **zonas.resumen_por_zona(p.filas, p.zonas_visibles),
     }

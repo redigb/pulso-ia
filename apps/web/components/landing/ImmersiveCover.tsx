@@ -4,21 +4,11 @@ import { useEffect, useRef } from "react";
 import type { CSSProperties } from "react";
 import { PulseLogo } from "@/components/brand/PulseLogo";
 
-/** Nodos en intersecciones de la grilla de 48px (columna, fila, color, retardo). */
-const NODES = [
-  { c: 4, r: 3, color: "#00DCEB", d: 0 },
-  { c: 11, r: 2, color: "#FFD000", d: 1.2 },
-  { c: 19, r: 5, color: "#00DCEB", d: 2.1 },
-  { c: 25, r: 3, color: "#00DCEB", d: 0.6 },
-  { c: 8, r: 9, color: "#FFD000", d: 2.8 },
-  { c: 22, r: 11, color: "#00DCEB", d: 1.7 },
-];
-
 /**
  * Sección 00 · Portada inmersiva (100vh, Midnight Navy).
  * El progreso de scroll `p` (0→1) se escribe como variable CSS `--p` directamente
- * en el DOM (sin re-render de React), y toda la transición navy → #F4F7FB
- * se resuelve en CSS con opacidades/transform aceleradas por GPU.
+ * en el DOM (sin re-render de React) para desvanecer el contenido al salir.
+ * El fondo es transparente: lo pinta TerrainGridBackground.
  */
 export function ImmersiveCover() {
   const ref = useRef<HTMLElement>(null);
@@ -56,33 +46,9 @@ export function ImmersiveCover() {
     <section
       ref={ref}
       aria-labelledby="cover-title"
-      className="cover relative isolate flex min-h-screen flex-col justify-between overflow-hidden bg-[#101F50] px-6 py-8 md:px-12"
+      className="cover relative isolate flex min-h-screen flex-col justify-between overflow-hidden px-6 py-8 md:px-12"
       style={{ "--p": 0, paddingTop: "max(2rem, env(safe-area-inset-top, 0px))" } as CSSProperties}
     >
-      {/* Capa de grilla técnica (deriva por transform, opacidad ligada al scroll) */}
-      <div aria-hidden="true" className="cover-grid-wrap pointer-events-none absolute inset-0 -z-10">
-        <div className="cover-grid absolute -top-12 -left-12 h-[calc(100%+96px)] w-[calc(100%+96px)]">
-          {NODES.map((n, i) => (
-            <span
-              key={i}
-              className="cover-node absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
-              style={
-                {
-                  left: `${n.c * 48}px`,
-                  top: `${n.r * 48}px`,
-                  background: n.color,
-                  color: n.color,
-                  animationDelay: `${n.d}s`,
-                } as CSSProperties
-              }
-            />
-          ))}
-        </div>
-        {/* Brillos radiales: detrás del texto y esquina superior derecha */}
-        <div className="cover-glow absolute -bottom-[20%] -left-[10%] size-[70vmax] max-h-[900px] max-w-[900px]" />
-        <div className="cover-glow absolute -top-[25%] -right-[15%] size-[55vmax] max-h-[720px] max-w-[720px]" />
-      </div>
-
       {/* Barra superior */}
       <div className="cover-content flex items-center justify-between gap-4">
         <PulseLogo variant="dark" />
@@ -138,9 +104,6 @@ export function ImmersiveCover() {
         <span className="justify-self-end">Datos simulados</span>
       </div>
 
-      {/* Transición ligada al scroll: aclarado progresivo + puente inferior */}
-      <div aria-hidden="true" className="cover-fade pointer-events-none absolute inset-0 z-10" />
-      <div aria-hidden="true" className="cover-bridge pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[200px]" />
     </section>
   );
 }

@@ -29,7 +29,10 @@ def refresh(request: Request, response: Response, conn: Conn):
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(request: Request, response: Response, conn: Conn):
     servicio.cerrar_sesion(conn, request.cookies.get(COOKIE_REFRESH))
-    response.delete_cookie(COOKIE_REFRESH, path="/auth")
+    s = get_settings()
+    response.delete_cookie(
+        COOKIE_REFRESH, path=s.cookie_path, httponly=True, secure=s.cookie_secure, samesite=s.cookie_samesite
+    )
 
 
 @router.get("/me", response_model=Usuario)
@@ -47,9 +50,8 @@ def _poner_cookie(response: Response, refresh_token: str) -> None:
         max_age=s.refresh_dias * 86400,
         httponly=True,
         secure=s.cookie_secure,
-        # La web (Vercel) y la API están en dominios distintos: en producción hace falta None.
-        samesite="none" if s.cookie_secure else "lax",
-        path="/auth",
+        samesite=s.cookie_samesite,
+        path=s.cookie_path,
     )
 
 

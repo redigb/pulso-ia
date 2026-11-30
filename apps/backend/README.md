@@ -1,4 +1,4 @@
-# apps/backend — API
+# apps/backend — API de Pulso IA
 
 API en **Python (FastAPI + psycopg 3)** sobre **PostgreSQL**. Sirve al panel web la lista de
 alertas semanales y la ficha por contrato. Deploy en Oracle Cloud o en un VPS.
@@ -142,6 +142,34 @@ python -m scripts.usuarios desactivar --email ana@empresa.pe
 | `admin` | Todo |
 | `supervisor` | Ver todo, editar gestiones de cualquiera y cambiar las reglas Lego |
 | `analista` | Ver alertas, registrar gestiones y editar las suyas |
+
+## Login desde la web
+
+Dos tokens:
+
+| Token | Dónde vive en la web | Uso | Dura |
+|-------|----------------------|-----|------|
+| Access token (JWT) | En **memoria** (estado de la app), nunca en `localStorage` | Header `Authorization: Bearer …` en cada petición | 15 min |
+| Refresh token | Cookie **httpOnly** que pone la API; la web no la lee | `POST /auth/refresh` para pedir otro access token | 7 días |
+
+1. `POST /auth/login` con `credentials: "include"` → `{access_token, usuario}` + la cookie.
+2. Cada petición lleva `Authorization: Bearer <access_token>`.
+3. Ante un `401`, o al recargar la página: `POST /auth/refresh` con `credentials: "include"` →
+   nuevo `{access_token, usuario}`; se repite la petición. Si el refresh da `401`, ir al login.
+4. `POST /auth/logout` con `credentials: "include"`.
+
+**Producción: la API detrás de un rewrite de Vercel.** Si la web (`*.vercel.app`) llamara
+directo al VPS, la cookie sería de un dominio ajeno y Safari la bloquea. Con un rewrite, para el
+navegador todo es el mismo sitio y no hace falta CORS:
+
+```json
+// apps/web/vercel.json
+{ "rewrites": [{ "source": "/api/:path*", "destination": "https://<dominio-del-vps>/:path*" }] }
+```
+
+y en el `.env` del VPS: `COOKIE_SECURE=true`, `COOKIE_SAMESITE=lax`, `COOKIE_PATH=/api/auth`.
+En local, la web y la API deben usar el mismo host (`localhost:3000` → `localhost:8000`; no
+mezclar `localhost` con `127.0.0.1`, son sitios distintos para la cookie).
 
 ## Configuración
 

@@ -29,7 +29,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="Millennium · API de alertas de cobranza",
+    title="Pulso IA · API de alertas de cobranza",
     description="Lista de alertas semanales y ficha por contrato. Flujo completo en apps/backend/README.md.",
     version="0.2.0",
     lifespan=lifespan,

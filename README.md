@@ -1,6 +1,7 @@
-# unamed-proyect
+# Pulso IA
 
-> Nombre temporal. Cuando el equipo elija el nombre, se renombran el repo y la carpeta.
+> Cobranza preventiva: anticipa qué contratos de leasing llegarán a 7+ días de atraso, explica por
+> qué y ayuda a cobranzas a actuar a tiempo.
 
 **Hack[CIS] UNI 2026 · Track Fintech · Reto Millennium**
 
@@ -11,6 +12,22 @@ El analista de cobranzas de Millennium se entera del atraso cuando ya ocurrió. 
 llegarán a **7+ días de atraso**, y decirle a cobranzas el **motivo** y la **acción** para cada caso.
 
 Detalle en [`docs/ideas/`](docs/ideas/).
+
+## La solución
+
+Un solo prototipo: **una lista de alertas semanal y una ficha por contrato**.
+
+| Pieza | Aporte |
+|-------|--------|
+| Modelo híbrido de pagos + movilidad que estima el riesgo | Leo (L4) |
+| Reglas Lego para ajustar la priorización desde el panel | Yhoy (Y4) |
+| Agente que revisa la evidencia y explica cada alerta | Leo (L5) |
+| Alerta semanal para priorizar los contratos con riesgo | Renzo |
+| Ficha para registrar el acuerdo con el cliente y su fecha de seguimiento | Sarai |
+| Indicador que distingue falta de señal GPS de una caída real de actividad | Leo |
+| Apoyo técnico si el cliente confirma una avería | Yhoy |
+
+Flujo completo, del modelo al usuario, en [`apps/backend/README.md`](apps/backend/README.md).
 
 ## Estructura del monorepo
 
@@ -29,14 +46,14 @@ Detalle en [`docs/ideas/`](docs/ideas/).
 
 Cada carpeta tiene su propio `README.md`.
 
-## Stack (propuesto)
+## Stack
 
 | Capa      | Tecnología                         | Estado        |
 |-----------|------------------------------------|---------------|
 | Diseño    | Figma                              | Definido      |
 | Web       | Por definir · deploy en **Vercel** | Por definir   |
-| Backend   | **Python** (framework por definir) | Por definir   |
-| Base de datos | **PostgreSQL**                 | Definido      |
+| Backend   | **Python · FastAPI · psycopg 3**   | Hecho         |
+| Base de datos | **PostgreSQL 15** (Docker en local) | Hecho     |
 | Infra backend | Oracle Cloud o un VPS disponible | Por definir |
 | ML        | Python · pandas · (modelo por definir) | En curso  |
 

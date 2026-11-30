@@ -1,7 +1,7 @@
 # Base de datos local para desarrollo (Postgres 15 + migraciones + seed de demo).
 #   docker compose up -d        → levanta y, la primera vez, crea el esquema
 #   docker compose down -v      → borra todo (vuelve a aplicar migraciones al subir)
-# Conexión: postgresql://millennium:millennium@localhost:5433/millennium
+# Conexión: postgresql://millennium:millennium@127.0.0.1:5433/millennium
 services:
   db:
     image: postgres:15
@@ -11,7 +11,9 @@ services:
       POSTGRES_DB: millennium
       SEED_DEMO: "1"                  # 0 = sin datos de demo
     ports:
-      - "5433:5432"                   # 5433 para no chocar con un Postgres ya instalado
+      # Solo en esta máquina: con 0.0.0.0 cualquiera en la misma red (p. ej. el wifi del
+      # hackathon) podría entrar con la clave de abajo. 5433 para no chocar con otro Postgres.
+      - "127.0.0.1:5433:5432"
     volumes:
       - ./db:/db:ro
       - ./db/docker-init.sh:/docker-entrypoint-initdb.d/00-init.sh:ro

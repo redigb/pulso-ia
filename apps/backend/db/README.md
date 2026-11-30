@@ -27,11 +27,11 @@ duplica nada).
 **Con Docker** (desde `apps/backend/`):
 
 ```bash
-docker compose up -d     # Postgres 15 en localhost:5433 con migraciones + seed de demo
+docker compose up -d     # Postgres 15 en 127.0.0.1:5433 con migraciones + seed de demo
 docker compose down -v   # borrar todo y empezar de cero
 ```
 
-`DATABASE_URL=postgresql://millennium:millennium@localhost:5433/millennium`. Para no cargar el
+`DATABASE_URL=postgresql://millennium:millennium@127.0.0.1:5433/millennium`. Para no cargar el
 seed, `SEED_DEMO: "0"` en `docker-compose.yml`.
 
 **Con un Postgres propio** (14+), en una base vacía:

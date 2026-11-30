@@ -38,6 +38,7 @@ def iniciar_sesion(conn: Connection, email: str, password: str, ip: str | None, 
         raise NoAutorizado(CREDENCIALES_INVALIDAS)
 
     if not u["activo"] or u["bloqueado"]:
+        verificar_password(None, password)  # mismo tiempo: no revela que la cuenta existe
         raise NoAutorizado(CREDENCIALES_INVALIDAS)
 
     if not verificar_password(u["password_hash"], password):

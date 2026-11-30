@@ -115,6 +115,16 @@ docker compose up -d              # opcional: Postgres local con migraciones + s
 uvicorn app.main:app --reload     # http://localhost:8000/docs
 ```
 
+## Pruebas y deploy
+
+```bash
+python -m scripts.migrar --seed-demo     # base de prueba VACÍA (DATABASE_URL) con migraciones + demo
+python -m tests                          # 104 comprobaciones de punta a punta
+```
+
+Cada push a `main` que toque `apps/backend` corre las pruebas en GitHub Actions, construye la imagen
+y la despliega en el VPS. Guía completa en [`deploy/README.md`](deploy/README.md).
+
 ## Datos reales del reto (GPS y cuotas)
 
 Confidenciales: solo para el equipo y solo para el reto. El token va en `.env` como

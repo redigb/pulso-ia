@@ -23,7 +23,8 @@ permissions:
 
 concurrency:
   group: backend-${{ github.ref }}
-  cancel-in-progress: false   # nunca cortar un deploy a la mitad
+  # En un PR, un push nuevo cancela las pruebas del anterior; en main nunca (no cortar un deploy).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   IMAGEN: ghcr.io/${{ github.repository_owner }}/pulso-ia-api
@@ -134,6 +135,8 @@ jobs:
           trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT   # nunca dejar el token guardado
           echo "$TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           export API_IMAGE="${{ env.IMAGEN }}:${{ github.sha }}"
+          # Se guarda en .env: así un 'docker compose up' a mano usa la misma imagen desplegada
+          sed -i '/^API_IMAGE=/d' .env && echo "API_IMAGE=\$API_IMAGE" >> .env
           docker compose -f docker-compose.prod.yml pull --quiet
           docker compose -f docker-compose.prod.yml up -d --remove-orphans
           docker image prune -f >/dev/null

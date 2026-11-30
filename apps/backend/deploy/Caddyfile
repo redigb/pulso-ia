@@ -9,10 +9,9 @@
 
     header {
         Strict-Transport-Security "max-age=31536000"
-        -Server
+        -Server             # no revelar qué software atiende
+        -Via
     }
 
-    reverse_proxy api:8000 {
-        header_down -Via
-    }
+    reverse_proxy api:8000
 }

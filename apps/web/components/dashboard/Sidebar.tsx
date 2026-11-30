@@ -1,0 +1,171 @@
+"use client";
+
+import type { ComponentType, SVGProps } from "react";
+import Link from "next/link";
+import { Activity, FlaskConical, LayoutDashboard, Radar, ScanSearch, Settings } from "lucide-react";
+import { PulseLogo } from "@/components/brand/PulseLogo";
+import { cn } from "@/lib/utils";
+
+export type DashboardView = "resumen" | "risk" | "mobility" | "investigator" | "policy" | "config";
+
+type NavItem = {
+  id: DashboardView;
+  label: string;
+  short: string;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
+};
+
+export const PORTFOLIO_NAV: NavItem[] = [
+  { id: "resumen", label: "Resumen", short: "Resumen", icon: LayoutDashboard },
+  { id: "risk", label: "Risk Intelligence", short: "Riesgo", icon: Radar },
+  { id: "mobility", label: "Mobility DNA", short: "Movilidad", icon: Activity },
+  { id: "investigator", label: "AI Investigator", short: "Investigar", icon: ScanSearch },
+  { id: "policy", label: "Policy Lab", short: "Políticas", icon: FlaskConical },
+];
+
+export const SYSTEM_NAV: NavItem[] = [{ id: "config", label: "Configuración", short: "Ajustes", icon: Settings }];
+
+export const VIEW_LABEL: Record<DashboardView, string> = Object.fromEntries(
+  [...PORTFOLIO_NAV, ...SYSTEM_NAV].map((n) => [n.id, n.label]),
+) as Record<DashboardView, string>;
+
+const MOBILE_NAV: DashboardView[] = ["resumen", "risk", "investigator", "policy"];
+
+type Props = {
+  view: DashboardView;
+  prioritized: number;
+  onNavigate: (v: DashboardView) => void;
+};
+
+function NavButton({
+  item,
+  active,
+  badge,
+  onClick,
+}: {
+  item: NavItem;
+  active: boolean;
+  badge?: number;
+  onClick: () => void;
+}) {
+  const Icon = item.icon;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex min-h-[44px] w-full items-center gap-3 rounded-[8px] border px-3 text-left text-[14px] font-medium transition-colors duration-150 focus-visible:outline-brand-cyan",
+        active
+          ? "border-white/10 bg-navy-2 text-white"
+          : "border-transparent text-navy-ink hover:bg-white/5 hover:text-white",
+      )}
+    >
+      <Icon className={cn("size-[18px] shrink-0", active ? "text-brand-cyan" : "text-navy-ink")} aria-hidden="true" />
+      <span className="flex-1 truncate">{item.label}</span>
+      {badge !== undefined && (
+        <span className="tabular rounded-full bg-brand-yellow px-2 py-0.5 text-[12px] font-bold text-brand-navy">
+          {badge}
+          <span className="sr-only"> priorizados</span>
+        </span>
+      )}
+    </button>
+  );
+}
+
+export function SidebarNav({ view, prioritized, onNavigate }: Props) {
+  return (
+    <div className="flex h-full flex-col">
+      <div className="px-5 pt-6 pb-8">
+        <Link href="/" aria-label="PULSE AI, volver al inicio" className="inline-flex rounded-[8px] focus-visible:outline-brand-cyan">
+          <PulseLogo variant="dark" />
+        </Link>
+      </div>
+
+      <nav aria-label="Panel" className="flex-1 space-y-7 overflow-y-auto px-3">
+        <div>
+          <p className="px-3 pb-2 text-[11px] font-semibold tracking-wider text-navy-ink/80 uppercase">Cartera</p>
+          <ul className="space-y-1">
+            {PORTFOLIO_NAV.map((item) => (
+              <li key={item.id}>
+                <NavButton
+                  item={item}
+                  active={view === item.id}
+                  badge={item.id === "risk" ? prioritized : undefined}
+                  onClick={() => onNavigate(item.id)}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <p className="px-3 pb-2 text-[11px] font-semibold tracking-wider text-navy-ink/80 uppercase">Sistema</p>
+          <ul className="space-y-1">
+            {SYSTEM_NAV.map((item) => (
+              <li key={item.id}>
+                <NavButton item={item} active={view === item.id} onClick={() => onNavigate(item.id)} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </nav>
+
+      <div className="mx-3 mt-6 mb-4 flex items-center gap-3 border-t border-white/10 px-2 pt-4">
+        <span
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#00A8E8] text-[13px] font-bold text-brand-navy"
+          aria-hidden="true"
+        >
+          MA
+        </span>
+        <span className="min-w-0 leading-tight">
+          <span className="block truncate text-[14px] font-semibold text-white">María Álvarez</span>
+          <span className="block truncate text-[12px] text-navy-ink">Analista de cobranzas</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Barra inferior fija en móvil: 4 vistas principales. */
+export function MobileTabBar({ view, prioritized, onNavigate }: Props) {
+  const items = PORTFOLIO_NAV.filter((n) => MOBILE_NAV.includes(n.id));
+  return (
+    <nav
+      aria-label="Panel"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-brand-navy lg:hidden"
+      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+    >
+      <ul className="grid grid-cols-4">
+        {items.map((item) => {
+          const Icon = item.icon;
+          const active = view === item.id;
+          return (
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => onNavigate(item.id)}
+                aria-current={active ? "page" : undefined}
+                aria-label={item.label}
+                className={cn(
+                  "relative flex min-h-[56px] w-full flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors duration-150 focus-visible:-outline-offset-2 focus-visible:outline-brand-cyan",
+                  active ? "text-white" : "text-navy-ink",
+                )}
+              >
+                {active && <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-brand-cyan" aria-hidden="true" />}
+                <span className="relative">
+                  <Icon className={cn("size-5", active && "text-brand-cyan")} aria-hidden="true" />
+                  {item.id === "risk" && (
+                    <span className="tabular absolute -top-1.5 -right-3 rounded-full bg-brand-yellow px-1 text-[10px] leading-4 font-bold text-brand-navy">
+                      {prioritized}
+                    </span>
+                  )}
+                </span>
+                {item.short}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}

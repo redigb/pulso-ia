@@ -1,0 +1,342 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * PULSE AI — Sistema visual oficial: claro + Midnight Navy.
+ * Cyan y amarillo son color de señal (puntos, trazos, rellenos), nunca texto sobre blanco.
+ */
+:root {
+  color-scheme: light;
+
+  --brand-navy: #101f50;
+  --brand-blue: #0069d9;
+  --brand-cyan: #00dceb;
+  --brand-yellow: #ffd000;
+  --surface: #f4f7fb;
+  --text: #17243d;
+  --muted: #52647a;
+  --border: #dce4ef;
+  --radius: 12px;
+  --font: var(--font-inter), Inter, Arial, sans-serif;
+
+  /* Derivados del sistema */
+  --white: #ffffff;
+  --navy-2: #1a3170;
+  --navy-ink: #b8c7e0;
+  --blue-hover: #0058b8;
+  --blue-soft: #eef5ff;
+  --track: #eef2f7;
+  --line-strong: #c5d1e0;
+
+  /* Estados semánticos: siempre punto/icono + etiqueta */
+  --risk-high-bg: #fff6cc;
+  --risk-high-dot: #ffd000;
+  --risk-mid-bg: #e6f0ff;
+  --risk-mid-dot: #0069d9;
+  --risk-low-bg: #e0fafc;
+  --risk-low-dot: #00dceb;
+  --risk-none-bg: #eef2f7;
+  --risk-none-dot: #64748b;
+
+  /* Evidencia y formularios (contraste AA sobre blanco) */
+  --ok: #0b7f74;
+  --warn: #a15c07;
+  --danger: #b42318;
+
+  /* Puente con shadcn/ui */
+  --background: var(--white);
+  --foreground: var(--text);
+  --card: var(--white);
+  --card-foreground: var(--text);
+  --popover: var(--white);
+  --popover-foreground: var(--text);
+  --primary: var(--brand-blue);
+  --primary-foreground: #ffffff;
+  --secondary: var(--surface);
+  --secondary-foreground: var(--text);
+  --accent: var(--blue-soft);
+  --accent-foreground: var(--text);
+  --muted-foreground: var(--muted);
+  --destructive: var(--danger);
+  --input: var(--line-strong);
+  --ring: var(--brand-blue);
+}
+
+@theme inline {
+  --font-sans: var(--font);
+
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-blue: var(--brand-blue);
+  --color-brand-cyan: var(--brand-cyan);
+  --color-brand-yellow: var(--brand-yellow);
+  --color-navy-2: var(--navy-2);
+  --color-navy-ink: var(--navy-ink);
+  --color-blue-hover: var(--blue-hover);
+  --color-blue-soft: var(--blue-soft);
+  --color-surface: var(--surface);
+  --color-ink: var(--text);
+  --color-ink-muted: var(--muted);
+  --color-line: var(--border);
+  --color-line-strong: var(--line-strong);
+  --color-track: var(--track);
+
+  --color-risk-high-bg: var(--risk-high-bg);
+  --color-risk-high-dot: var(--risk-high-dot);
+  --color-risk-mid-bg: var(--risk-mid-bg);
+  --color-risk-mid-dot: var(--risk-mid-dot);
+  --color-risk-low-bg: var(--risk-low-bg);
+  --color-risk-low-dot: var(--risk-low-dot);
+  --color-risk-none-bg: var(--risk-none-bg);
+  --color-risk-none-dot: var(--risk-none-dot);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  /* shadcn usa "muted" como fondo: lo mapeamos al track; --muted queda como color de texto oficial. */
+  --color-muted: var(--track);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: var(--radius);
+  --radius-xl: 16px;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    scroll-behavior: smooth;
+    scrollbar-color: var(--line-strong) var(--surface);
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--brand-cyan) 40%, transparent);
+    color: var(--text);
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand-blue);
+    outline-offset: 2px;
+  }
+  input,
+  textarea,
+  select {
+    caret-color: var(--brand-blue);
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--surface);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border-radius: 999px;
+    border: 2px solid var(--surface);
+  }
+}
+
+/* Cifras: KPIs, puntajes, porcentajes y celdas numéricas. */
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Escala tipográfica oficial */
+@utility type-h1 {
+  font-size: clamp(2.75rem, 6.4vw, 4rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+}
+@utility type-h2 {
+  font-size: clamp(2rem, 3.4vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+@utility type-h3 {
+  font-size: clamp(1.25rem, 1.6vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+@utility type-caption {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+/* Subrayado translúcido Signal Cyan detrás de la mitad inferior del texto. */
+@utility mark-cyan {
+  background-image: linear-gradient(
+    transparent 56%,
+    color-mix(in srgb, var(--brand-cyan) 35%, transparent) 56%,
+    color-mix(in srgb, var(--brand-cyan) 35%, transparent) 92%,
+    transparent 92%
+  );
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding-inline: 0.04em;
+}
+
+/* Grilla sutil de fondo (respaldo sin WebGL y textura del banner navy). */
+@utility grid-paper {
+  background-image:
+    linear-gradient(to right, var(--grid-line, var(--border)) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line, var(--border)) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Entrada única del hero: visible por defecto, la animación parte del estado final. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.hero-rise {
+  animation: rise-in 900ms var(--ease-out-expo) both;
+  animation-delay: calc(var(--i, 0) * 90ms + 80ms);
+}
+
+/* Anillo de pulso de la "Última señal" */
+@keyframes signal-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+.signal-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: signal-ring 1800ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* ───────────── Sección 00 · Portada inmersiva ─────────────
+ * `--p` (0→1) lo escribe ImmersiveCover según el scroll. Solo se animan
+ * opacity/transform para mantener 60 FPS con mínimo trabajo de CPU. */
+@keyframes grid-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(48px, 48px, 0);
+  }
+}
+.cover-grid {
+  background-image:
+    linear-gradient(to right, rgba(0, 220, 235, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 220, 235, 0.12) 1px, transparent 1px);
+  background-size: 48px 48px;
+  will-change: transform;
+  animation: grid-drift 6s linear infinite;
+}
+.cover-grid-wrap {
+  opacity: calc(1 - var(--p, 0));
+}
+.cover-glow {
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(0, 220, 235, 0.18), rgba(0, 105, 217, 0.08) 45%, transparent 70%);
+}
+@keyframes node-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  70%,
+  100% {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+.cover-node {
+  box-shadow: 0 0 8px currentColor;
+}
+.cover-node::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  animation: node-pulse 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-delay: inherit;
+}
+.cover-content {
+  opacity: calc(1 - var(--p, 0) * 1.4);
+  transform: translate3d(0, calc(var(--p, 0) * -40px), 0);
+}
+.cover-fade {
+  background: linear-gradient(to bottom, rgba(16, 31, 80, 0) 0%, #f4f7fb 100%);
+  transform-origin: bottom;
+  transform: scaleY(var(--p, 0));
+  opacity: var(--p, 0);
+}
+.cover-bridge {
+  background: linear-gradient(to bottom, rgba(244, 247, 251, 0) 0%, #f4f7fb 100%);
+  opacity: calc(var(--p, 0) * 2.5);
+}
+@keyframes scroll-cue {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, 4px, 0);
+  }
+}
+.cover-scroll-cue {
+  display: inline-block;
+  animation: scroll-cue 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .hero-rise,
+  .signal-ring,
+  .cover-grid,
+  .cover-node::after,
+  .cover-scroll-cue {
+    animation: none;
+  }
+}

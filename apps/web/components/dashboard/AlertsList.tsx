@@ -1,0 +1,307 @@
+"use client";
+
+import { Fragment, type KeyboardEvent } from "react";
+import { ArrowDown, ArrowUp, ChevronRight, Search } from "lucide-react";
+import type { LegoPolicyConfig, RankedContract } from "@/lib/risk";
+import { cn } from "@/lib/utils";
+import { GpsBadge, RiskPill, StatusText } from "./labels";
+import { asProbability, riskLevel, signedPct } from "./presenters";
+
+export type AlertFilter = "todos" | "top" | "sin_senal" | "acuerdo" | "soporte";
+
+type Props = {
+  ranked: RankedContract[];
+  policy: LegoPolicyConfig;
+  filter: AlertFilter;
+  query: string;
+  selectedId: string | null;
+  onFilter: (f: AlertFilter) => void;
+  onQuery: (q: string) => void;
+  onSelect: (id: string) => void;
+};
+
+export function matchesFilter(r: RankedContract, filter: AlertFilter) {
+  switch (filter) {
+    case "top":
+      return r.inTop;
+    case "sin_senal":
+      return r.snapshot.gpsQualityStatus === "SIN_SENAL";
+    case "acuerdo":
+      return r.contract.workflowStatus === "ACUERDO";
+    case "soporte":
+      return r.contract.workflowStatus === "SOPORTE_TECNICO" || r.snapshot.gpsQualityStatus === "FALLA_BATERIA";
+    default:
+      return true;
+  }
+}
+
+/** Risk Intelligence: ranking completo con filtros, búsqueda y corte de capacidad. */
+export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter, onQuery, onSelect }: Props) {
+  const topPct = policy.capacidadTopPct;
+  const q = query.trim().toLowerCase();
+  const rows = ranked.filter(
+    (r) =>
+      matchesFilter(r, filter) &&
+      (!q || r.contract.contractId.toLowerCase().includes(q) || r.contract.unitId.toLowerCase().includes(q)),
+  );
+  const lastTopRank = ranked.filter((r) => r.inTop).length;
+
+  const filters: { id: AlertFilter; label: string }[] = [
+    { id: "todos", label: "Todos" },
+    { id: "top", label: `Top ${topPct}%` },
+    { id: "sin_senal", label: "Sin señal GPS" },
+    { id: "acuerdo", label: "Con acuerdo" },
+    { id: "soporte", label: "Soporte técnico" },
+  ];
+
+  const onRowKey = (e: KeyboardEvent<HTMLElement>, id: string) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onSelect(id);
+    }
+  };
+
+  const reset = () => {
+    onFilter("todos");
+    onQuery("");
+  };
+
+  return (
+    <section aria-labelledby="cola-title" className="min-w-0 rounded-[12px] border border-line bg-white">
+      <div className="flex flex-col gap-4 border-b border-line px-5 py-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="cola-title" className="text-[17px] font-semibold text-ink">
+            Ranking de riesgo
+          </h2>
+          <p className="tabular text-[13px] text-ink-muted" aria-live="polite">
+            {rows.length} de {ranked.length} contratos
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div
+            role="group"
+            aria-label="Filtrar contratos"
+            className="flex gap-1 overflow-x-auto rounded-[8px] border border-line bg-surface p-1"
+          >
+            {filters.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={filter === f.id}
+                onClick={() => onFilter(f.id)}
+                className={cn(
+                  "min-h-[40px] shrink-0 rounded-[6px] px-3 text-[14px] font-medium whitespace-nowrap transition-colors duration-150",
+                  filter === f.id ? "bg-brand-navy text-white" : "text-ink-muted hover:bg-white hover:text-ink",
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          <label className="relative block xl:w-72">
+            <span className="sr-only">Buscar por contrato o unidad</span>
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => onQuery(e.target.value)}
+              placeholder="Contrato o unidad, ej. ML-0241"
+              className="min-h-[44px] w-full rounded-[8px] border border-line bg-white pr-3 pl-9 text-[14px] text-ink placeholder:text-ink-muted focus-visible:border-brand-blue"
+            />
+          </label>
+        </div>
+      </div>
+
+      {rows.length === 0 && (
+        <div className="px-5 py-12 text-center text-[14px] text-ink-muted">
+          Ningún contrato coincide con este filtro.{" "}
+          <button type="button" onClick={reset} className="font-semibold text-brand-blue underline underline-offset-4">
+            Ver todos
+          </button>
+        </div>
+      )}
+
+      {rows.length > 0 && (
+        <>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[760px] border-collapse text-[14px]">
+              <caption className="sr-only">
+                Contratos ordenados por riesgo final. Selecciona una fila para abrirla en AI Investigator.
+              </caption>
+              <thead>
+                <tr className="border-b border-line bg-surface text-left">
+                  {[
+                    ["Puesto", ""],
+                    ["Contrato", ""],
+                    ["Riesgo", ""],
+                    ["Estimado", "text-right"],
+                    ["Δ actividad", "text-right"],
+                    ["Telemetría", ""],
+                    ["Estado", ""],
+                  ].map(([h, cls]) => (
+                    <th
+                      key={h}
+                      scope="col"
+                      className={cn("type-caption px-3 py-2.5 tracking-wide text-ink-muted uppercase first:pl-5", cls)}
+                    >
+                      {h}
+                    </th>
+                  ))}
+                  <th scope="col" className="w-10 pr-4">
+                    <span className="sr-only">Abrir</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => {
+                  const id = r.contract.contractId;
+                  const selected = id === selectedId;
+                  const unreliable = r.snapshot.gpsQualityStatus !== "CONFIABLE";
+                  const showCut = filter === "todos" && !q && r.rank === lastTopRank;
+                  return (
+                    <Fragment key={id}>
+                      <tr
+                        tabIndex={0}
+                        aria-current={selected ? "true" : undefined}
+                        onClick={() => onSelect(id)}
+                        onKeyDown={(e) => onRowKey(e, id)}
+                        className={cn(
+                          "cursor-pointer border-b border-line transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-blue",
+                          selected ? "bg-blue-soft" : "hover:bg-surface",
+                        )}
+                      >
+                        <td className="py-3 pr-3 pl-5">
+                          <span className="flex items-center gap-1.5">
+                            <span
+                              className={cn(
+                                "tabular inline-flex size-7 items-center justify-center rounded-[6px] text-[13px] font-bold",
+                                r.inTop ? "bg-brand-navy text-white" : "bg-track text-ink",
+                              )}
+                            >
+                              {r.rank}
+                            </span>
+                            <RankDelta delta={r.rankDelta} />
+                          </span>
+                        </td>
+                        <td className="px-3 py-3">
+                          <span className="tabular block font-semibold text-ink">{id}</span>
+                          <span className="tabular block text-[12px] text-ink-muted">
+                            {r.contract.unitId} · {r.contract.vehicleType}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3">
+                          <RiskPill level={riskLevel(r)} />
+                        </td>
+                        <td className="tabular px-3 py-3 text-right font-semibold text-ink">
+                          {asProbability(r.finalRiskScore)}
+                        </td>
+                        <td
+                          className={cn(
+                            "tabular px-3 py-3 text-right",
+                            unreliable ? "text-ink-muted line-through decoration-ink-muted/60" : "text-ink",
+                          )}
+                          title={unreliable ? "Kilómetros no confiables: cobertura GPS baja" : undefined}
+                        >
+                          {signedPct(r.snapshot.activityChangePct)}
+                        </td>
+                        <td className="px-3 py-3">
+                          <GpsBadge status={r.snapshot.gpsQualityStatus} />
+                        </td>
+                        <td className="px-3 py-3">
+                          <StatusText status={r.contract.workflowStatus} />
+                        </td>
+                        <td className="pr-4 text-ink-muted">
+                          <ChevronRight className="size-4" aria-hidden="true" />
+                        </td>
+                      </tr>
+                      {showCut && <CutRow topPct={topPct} count={lastTopRank} />}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <ul className="md:hidden">
+            {rows.map((r) => {
+              const id = r.contract.contractId;
+              const selected = id === selectedId;
+              return (
+                <li key={id} className="border-b border-line last:border-b-0">
+                  <button
+                    type="button"
+                    onClick={() => onSelect(id)}
+                    aria-pressed={selected}
+                    className={cn(
+                      "flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-150",
+                      selected ? "bg-blue-soft" : "active:bg-surface",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "tabular inline-flex size-7 shrink-0 items-center justify-center rounded-[6px] text-[13px] font-bold",
+                        r.inTop ? "bg-brand-navy text-white" : "bg-track text-ink",
+                      )}
+                    >
+                      {r.rank}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="tabular text-[15px] font-semibold text-ink">{id}</span>
+                        <RiskPill level={riskLevel(r)} />
+                      </span>
+                      <span className="tabular mt-0.5 block truncate text-[13px] text-ink-muted">
+                        {asProbability(r.finalRiskScore)} · GPS {r.snapshot.gpsCoveragePct}% · {r.contract.vehicleType}
+                      </span>
+                    </span>
+                    <ChevronRight className="size-5 shrink-0 text-ink-muted" aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+function CutRow({ topPct, count }: { topPct: number; count: number }) {
+  return (
+    <tr aria-hidden="true">
+      <td colSpan={8} className="px-5 py-0">
+        <div className="tabular flex items-center gap-3 py-1.5 text-[12px] font-medium text-ink-muted">
+          <span className="h-px flex-1 border-t border-dashed border-line-strong" />
+          <span className="flex items-center gap-1.5">
+            <span className="size-1.5 rounded-full bg-brand-yellow" />
+            Corte de capacidad · Top {topPct}% · {count} contratos
+          </span>
+          <span className="h-px flex-1 border-t border-dashed border-line-strong" />
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+function RankDelta({ delta }: { delta: number }) {
+  if (delta === 0) return <span className="w-7" aria-hidden="true" />;
+  const up = delta > 0;
+  const n = Math.abs(delta);
+  return (
+    <span
+      className={cn("tabular inline-flex w-7 items-center text-[12px] font-semibold", up ? "text-warn" : "text-ink-muted")}
+      title={`${up ? "Sube" : "Baja"} ${n} ${n === 1 ? "puesto" : "puestos"} frente a la política base`}
+    >
+      {up ? <ArrowUp className="size-3" aria-hidden="true" /> : <ArrowDown className="size-3" aria-hidden="true" />}
+      {n}
+      <span className="sr-only">
+        {up ? "sube" : "baja"} {n} frente a la política base
+      </span>
+    </span>
+  );
+}

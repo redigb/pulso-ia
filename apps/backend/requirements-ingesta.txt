@@ -1,0 +1,4 @@
+# Solo para los scripts de ingesta (scripts/descargar_gps.py); la API no los necesita.
+-r requirements.txt
+httpx==0.29.0
+openpyxl==3.1.5

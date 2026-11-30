@@ -1,0 +1,130 @@
+"""SQL de lectura sobre lo que escribe el modelo (risk.*) y la vista cobranza.alertas."""
+
+from psycopg import Connection
+
+_COLUMNAS_ALERTA = """
+    prediction_id, run_id, cutoff_at,
+    ((cutoff_at AT TIME ZONE 'America/Lima')::date - 1) AS fecha_corte,
+    client_code, vehicle_code,
+    final_probability, financial_probability, mobility_probability,
+    risk_level, risk_rank, evidence_quality, feature_contributions,
+    gps_coverage_7d, distance_ratio_7d_28d, estado_senal,
+    explicacion_agente, recomendacion_agente, incertidumbre_agente,
+    ultima_gestion_en, ultima_gestion_resultado, proximo_seguimiento, soporte_estado, zona_id
+"""
+
+_CORRIDA_OK = "run_type = 'inference' AND run_status = 'success'"
+
+
+# --- corridas del modelo -------------------------------------------------------------
+
+def ultima_corrida(conn: Connection) -> dict | None:
+    return conn.execute(
+        f"""SELECT run_id, cutoff_at, policy_version_id FROM risk.model_runs
+            WHERE {_CORRIDA_OK} ORDER BY cutoff_at DESC, run_id DESC LIMIT 1"""
+    ).fetchone()
+
+
+def corrida(conn: Connection, run_id: int) -> dict | None:
+    return conn.execute(
+        f"""SELECT run_id, cutoff_at, policy_version_id FROM risk.model_runs
+            WHERE run_id = %s AND {_CORRIDA_OK}""",
+        (run_id,),
+    ).fetchone()
+
+
+def cortes(conn: Connection) -> list[dict]:
+    """La última corrida exitosa de cada corte, del más reciente al más antiguo."""
+    return conn.execute(
+        f"""SELECT DISTINCT ON (r.cutoff_at)
+                   r.run_id, r.cutoff_at,
+                   ((r.cutoff_at AT TIME ZONE 'America/Lima')::date - 1) AS fecha_corte,
+                   (SELECT count(*) FROM risk.predictions p WHERE p.run_id = r.run_id) AS contratos
+            FROM risk.model_runs r
+            WHERE {_CORRIDA_OK}
+            ORDER BY r.cutoff_at DESC, r.run_id DESC"""
+    ).fetchall()
+
+
+# --- alertas -------------------------------------------------------------------------
+
+def alertas_de_corrida(conn: Connection, run_id: int) -> list[dict]:
+    return conn.execute(
+        f"SELECT {_COLUMNAS_ALERTA} FROM cobranza.alertas WHERE run_id = %s", (run_id,)
+    ).fetchall()
+
+
+def historial_de_contrato(conn: Connection, client_code: str, cortes_max: int = 8) -> list[dict]:
+    return conn.execute(
+        f"""SELECT DISTINCT ON (cutoff_at) {_COLUMNAS_ALERTA}
+            FROM cobranza.alertas WHERE client_code = %s AND run_status = 'success'
+            ORDER BY cutoff_at DESC, run_id DESC LIMIT %s""",
+        (client_code, cortes_max),
+    ).fetchall()
+
+
+# --- contrato ------------------------------------------------------------------------
+
+def contrato(conn: Connection, client_code: str) -> dict | None:
+    return conn.execute(
+        "SELECT client_code, vehicle_code FROM risk.contracts WHERE client_code = %s", (client_code,)
+    ).fetchone()
+
+
+def cuotas_recientes(conn: Connection, client_code: str, limite: int = 12) -> list[dict]:
+    """Cuotas del último corte de datos disponible, de la más nueva a la más antigua."""
+    return conn.execute(
+        """SELECT installment_number, due_date, payment_count, first_payment_date, completed_date,
+                  delay_days, payment_comment, source_cutoff
+           FROM risk.installments
+           WHERE client_code = %(c)s
+             AND source_cutoff = (SELECT max(source_cutoff) FROM risk.installments WHERE client_code = %(c)s)
+           ORDER BY installment_number DESC LIMIT %(lim)s""",
+        {"c": client_code, "lim": limite},
+    ).fetchall()
+
+
+# --- GPS sin ubicación (indicadores para la ficha) ----------------------------------------
+
+def indicadores_gps(conn: Connection, vehicle_code: str, cutoff_at) -> dict:
+    """Resumen de los 28 días antes del corte, con los últimos 7 contra los 21 anteriores."""
+    return conn.execute(
+        """WITH ventana AS (
+               SELECT d.*, d.observation_date >= (%(corte)s AT TIME ZONE 'America/Lima')::date - 7 AS ultima_semana
+               FROM risk.gps_daily d
+               WHERE d.vehicle_code = %(v)s
+                 AND d.observation_date >= (%(corte)s AT TIME ZONE 'America/Lima')::date - 28
+                 AND d.observation_date <  (%(corte)s AT TIME ZONE 'America/Lima')::date
+           ), eventos AS (
+               SELECT e.event_type, e.event_subtype
+               FROM risk.gps_events e
+               WHERE e.vehicle_code = %(v)s
+                 AND e.occurred_at >= %(corte)s - interval '28 days' AND e.occurred_at < %(corte)s
+           )
+           SELECT count(*)                                                     AS dias_con_datos,
+                  round(avg(distance_km)::numeric, 1)                          AS km_por_dia,
+                  round(avg(distance_km) FILTER (WHERE ultima_semana)::numeric, 1)     AS km_por_dia_ultimos_7,
+                  round(avg(distance_km) FILTER (WHERE NOT ultima_semana)::numeric, 1) AS km_por_dia_previos_21,
+                  round(avg(driving_minutes)::numeric)                         AS minutos_manejo_por_dia,
+                  round(avg(estimated_coverage_ratio)::numeric, 3)             AS cobertura_promedio,
+                  count(*) FILTER (WHERE estimated_coverage_ratio < 0.25)      AS dias_casi_sin_senal,
+                  (SELECT count(*) FROM eventos WHERE event_subtype ~* 'manipulac|desconectad') AS eventos_manipulacion,
+                  (SELECT count(*) FROM eventos WHERE event_type = 'offline_duration')          AS eventos_fuera_de_linea,
+                  (SELECT count(*) FROM eventos WHERE event_type = 'overspeed')                 AS eventos_exceso_velocidad
+           FROM ventana""",
+        {"v": vehicle_code, "corte": cutoff_at},
+    ).fetchone()
+
+
+def serie_gps(conn: Connection, vehicle_code: str, cutoff_at) -> list[dict]:
+    """Km y cobertura por día (28 días antes del corte), para un gráfico pequeño en la ficha."""
+    return conn.execute(
+        """SELECT observation_date AS fecha, round(distance_km::numeric, 1) AS km,
+                  round(estimated_coverage_ratio::numeric, 3) AS cobertura
+           FROM risk.gps_daily
+           WHERE vehicle_code = %(v)s
+             AND observation_date >= (%(corte)s AT TIME ZONE 'America/Lima')::date - 28
+             AND observation_date <  (%(corte)s AT TIME ZONE 'America/Lima')::date
+           ORDER BY observation_date""",
+        {"v": vehicle_code, "corte": cutoff_at},
+    ).fetchall()

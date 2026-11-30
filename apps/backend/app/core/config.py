@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     # lax: web y API en el mismo sitio (rewrite o subdominios del mismo dominio). Recomendado.
     # none: dominios distintos; exige COOKIE_SECURE=true y Safari puede bloquearla.
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    # Horas que dura un enlace de activación o de restablecimiento de clave.
+    invitacion_horas: int = Field(default=48, ge=1, le=168)
+    # Swagger (/docs, /redoc, /openapi.json). En producción: false, así no se publica el mapa de la API.
+    docs_habilitados: bool = True
 
     @model_validator(mode="after")
     def _cookie_coherente(self) -> "Settings":
@@ -29,6 +33,8 @@ class Settings(BaseSettings):
             raise ValueError("COOKIE_SAMESITE=none exige COOKIE_SECURE=true (los navegadores la rechazan)")
         if not self.cookie_path.startswith("/"):
             raise ValueError("COOKIE_PATH debe empezar con /")
+        if "*" in self.cors_lista:
+            raise ValueError("CORS_ORIGINS no admite '*': con cookies, cualquier web podría leer los datos")
         return self
 
     @property

@@ -24,5 +24,9 @@ class Prohibido(ErrorDeNegocio):
     status = 403
 
 
+class Conflicto(ErrorDeNegocio):
+    status = 409
+
+
 class DatosInvalidos(ErrorDeNegocio):
     status = 422

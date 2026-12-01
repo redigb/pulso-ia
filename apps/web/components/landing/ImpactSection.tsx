@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { PX_EASE, PX_FOCUS_DARK } from "./bentoTokens";
 import { ImpactVideo } from "./ImpactVideo";
 import { revealDelay } from "./reveal";
+import { formatFechaCorte, formatInt, formatPct, type PublicStats } from "@/lib/publicStats";
 
 const IMPACT = [
   { value: "-38", unit: "%", label: "Mora temprana", detail: "Reducción proyectada en contratos intervenidos a tiempo.", tone: "text-[#FFD000]" },
@@ -21,7 +22,77 @@ const DIVIDER = [
   "border-t sm:border-l sm:pl-8 lg:border-t-0 lg:pr-0",
 ];
 
-export function ImpactSection() {
+/** Con datos de la API, "Foco semanal" pasa de la regla (Top 20 %) a lo que priorizó el último corte. */
+function metricsFor(stats?: PublicStats | null) {
+  if (!stats) return IMPACT;
+  return IMPACT.map((m) =>
+    m.label === "Foco semanal"
+      ? {
+          ...m,
+          value: formatInt(stats.priorizadas),
+          unit: "contratos",
+          detail: `Priorizados de ${formatInt(stats.contratos)} monitoreados: el top ${formatPct(stats.ratio_priorizacion)}% del corte.`,
+        }
+      : m,
+  );
+}
+
+const NIVELES = [
+  { key: "high", label: "Alto", color: "bg-[#FFD000]", dot: "bg-[#FFD000]" },
+  { key: "medium", label: "Medio", color: "bg-[#00DCEB]", dot: "bg-[#00DCEB]" },
+  { key: "low", label: "Bajo", color: "bg-white/25", dot: "bg-white/40" },
+] as const;
+
+/** Foto del último corte: distribución del riesgo y contexto (semanas, zonas, señal). Solo agregados. */
+function LiveSnapshot({ stats }: { stats: PublicStats }) {
+  const total = NIVELES.reduce((acc, n) => acc + (stats.niveles[n.key] ?? 0), 0);
+  const sinSenal = stats.senal.sin_senal + stats.senal.sin_datos;
+  return (
+    <div className="sr mt-12 rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-6 lg:mt-16" style={revealDelay(2)}>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <p className="font-data inline-flex items-center gap-2 text-xs font-medium tracking-[0.14em] text-[#00DCEB] uppercase">
+          <span className="ev-live relative size-1.5 rounded-full bg-[#00DCEB]" aria-hidden="true" />
+          Datos reales · corte del {formatFechaCorte(stats.fecha_corte)}
+        </p>
+        <p className="text-sm text-[#C9D6EA]">
+          {formatInt(stats.semanas_analizadas)} semanas analizadas · {formatInt(stats.zonas_monitoreadas)} zonas ·{" "}
+          {formatInt(sinSenal)} sin señal GPS
+        </p>
+      </div>
+
+      {total > 0 && (
+        <>
+          <div
+            role="img"
+            aria-label={`Riesgo de la cartera: ${NIVELES.map((n) => `${n.label} ${stats.niveles[n.key] ?? 0}`).join(", ")}`}
+            className="mt-5 flex h-3 w-full gap-0.5 overflow-hidden rounded-full"
+          >
+            {NIVELES.map((n) => {
+              const v = stats.niveles[n.key] ?? 0;
+              return v > 0 ? <span key={n.key} className={`${n.color} h-full`} style={{ flexGrow: v }} /> : null;
+            })}
+          </div>
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-[#DCE4EF]" aria-hidden="true">
+            {NIVELES.map((n) => {
+              const v = stats.niveles[n.key] ?? 0;
+              return (
+                <li key={n.key} className="inline-flex items-center gap-2">
+                  <span className={`size-2 rounded-full ${n.dot}`} />
+                  Riesgo {n.label.toLowerCase()}
+                  <span className="font-data tabular-nums text-white">{formatInt(v)}</span>
+                  <span className="text-[#C9D6EA]">({Math.round((v / total) * 100)}%)</span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function ImpactSection({ stats }: { stats?: PublicStats | null }) {
+  const metrics = metricsFor(stats);
   return (
     <section
       id="impacto"
@@ -116,7 +187,7 @@ export function ImpactSection() {
 
         {/* Métricas ejecutivas: una fila con divisores verticales sutiles, sin cajas. */}
         <ul className="mt-14 grid grid-cols-1 border-t border-white/10 pt-4 sm:grid-cols-2 sm:pt-10 lg:mt-20 lg:grid-cols-4 lg:pt-12">
-          {IMPACT.map((m, i) => (
+          {metrics.map((m, i) => (
             <li
               key={m.label}
               className={`sr border-white/10 py-6 lg:py-0 ${DIVIDER[i]}`}
@@ -131,6 +202,8 @@ export function ImpactSection() {
             </li>
           ))}
         </ul>
+
+        {stats && <LiveSnapshot stats={stats} />}
       </div>
     </section>
   );

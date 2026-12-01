@@ -7,8 +7,11 @@ import { jakarta, jetbrains } from "@/components/landing/sectionFonts";
 import { SolutionSection } from "@/components/landing/SolutionSection";
 import { TechnologySection } from "@/components/landing/TechnologySection";
 import { TelemetryRibbon } from "@/components/landing/TelemetryRibbon";
+import { getPublicStats } from "@/lib/publicStats";
 
-export default function Home() {
+export default async function Home() {
+  // Cifras agregadas del último corte (GET /publico/resumen, cacheado); null → textos fijos.
+  const stats = await getPublicStats();
   return (
     <div id="top" className="flex min-h-screen flex-1 flex-col bg-[#F4F7FB] text-[#101F50]">
       {/* Portada Hero 100vh — no modificar */}
@@ -33,10 +36,10 @@ export default function Home() {
         </div>
 
         {/* Separador técnico justo antes de 03 · El Impacto */}
-        <TelemetryRibbon />
+        <TelemetryRibbon stats={stats} />
 
         <div className="bg-[#F4F7FB] pt-16 sm:pt-20 lg:pt-24">
-          <ImpactSection />
+          <ImpactSection stats={stats} />
         </div>
       </ScrollReveal>
 

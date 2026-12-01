@@ -38,6 +38,20 @@ with TestClient(app, raise_server_exceptions=False) as cl:
     check((cl.get("/docs").status_code == 200) == docs and (cl.get("/openapi.json").status_code == 200) == docs
           and cl.get("/redoc").status_code == 404, f"docs {'visibles' if docs else 'ocultos'} según DOCS_HABILITADOS; redoc apagado")
 
+    # resumen público de la landing: sin login, cacheable y solo agregados
+    import re
+    from app.modulos.publico import servicio as publico_servicio
+    publico_servicio.limpiar_cache()
+    r = cl.get("/publico/resumen")
+    d = r.json()
+    check(r.status_code == 200 and r.headers.get("cache-control", "").startswith("public"),
+          "/publico/resumen sin token → 200 y cacheable", r.text[:200])
+    check(d["contratos"] > 0 and 0 <= d["priorizadas"] <= d["contratos"]
+          and sum(d["niveles"].values()) <= d["contratos"] and sum(d["senal"].values()) == d["contratos"],
+          "resumen público con conteos coherentes", d)
+    check(not re.search(r"CLI\d{5}|client_code|vehicle_code|lat|lng|zona_id", r.text, re.I),
+          "resumen público sin códigos, placas ni coordenadas", r.text)
+
     # error inesperado: simulo una caída de la BD dentro de una ruta
     from app.modulos.alertas import repo as alertas_repo
     original = alertas_repo.ultima_corrida

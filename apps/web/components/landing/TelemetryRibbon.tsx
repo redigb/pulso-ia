@@ -1,22 +1,39 @@
+import { formatFechaCorte, formatInt, formatPct, type PublicStats } from "@/lib/publicStats";
+
 /**
  * Cinta separadora a todo el ancho, justo antes de 03 · El Impacto: indicadores técnicos del sistema en desplazamiento continuo.
+ * Con `stats` (GET /publico/resumen) muestra cifras reales del último corte; sin API, los textos fijos.
  * La pista se duplica para un bucle sin costura; la copia no la lee el lector de pantalla.
  * Se detiene al pasar el mouse y queda estática con `prefers-reduced-motion` (ver `.tr-*` en globals.css).
  */
-const ITEMS: { label: string; tone: "cyan" | "yellow"; live?: boolean }[] = [
+type Item = { label: string; tone: "cyan" | "yellow"; live?: boolean };
+
+const FALLBACK: Item[] = [
   { label: "TELEMETRÍA GPS ACTIVA", tone: "cyan", live: true },
   { label: "VENTANA DE 14 DÍAS", tone: "cyan" },
   { label: "RECALL@20%", tone: "yellow" },
   { label: "SIN SEÑAL ≠ INACTIVIDAD", tone: "yellow" },
 ];
 
-function Track({ hidden }: { hidden?: boolean }) {
+function itemsFrom(stats: PublicStats): Item[] {
+  const sinSenal = stats.senal.sin_senal + stats.senal.sin_datos;
+  return [
+    { label: `CORTE ${formatFechaCorte(stats.fecha_corte).toUpperCase()}`, tone: "cyan", live: true },
+    { label: `${formatInt(stats.contratos)} CONTRATOS MONITOREADOS`, tone: "cyan" },
+    { label: `${formatInt(stats.priorizadas)} PRIORIZADOS · TOP ${formatPct(stats.ratio_priorizacion)}%`, tone: "yellow" },
+    { label: "VENTANA DE 14 DÍAS", tone: "cyan" },
+    { label: `${formatInt(sinSenal)} VEHÍCULOS SIN SEÑAL`, tone: "yellow" },
+    { label: "SIN SEÑAL ≠ INACTIVIDAD", tone: "yellow" },
+  ];
+}
+
+function Track({ items, hidden }: { items: Item[]; hidden?: boolean }) {
   return (
     <ul className="tr-track flex shrink-0 items-center gap-10 pr-10" aria-hidden={hidden || undefined}>
-      {[...ITEMS, ...ITEMS].map((item, i) => (
+      {[...items, ...items].map((item, i) => (
         <li
           key={`${item.label}-${i}`}
-          aria-hidden={i >= ITEMS.length || undefined}
+          aria-hidden={i >= items.length || undefined}
           className="flex items-center gap-2.5 whitespace-nowrap"
         >
           <span
@@ -33,15 +50,16 @@ function Track({ hidden }: { hidden?: boolean }) {
   );
 }
 
-export function TelemetryRibbon() {
+export function TelemetryRibbon({ stats }: { stats?: PublicStats | null }) {
+  const items = stats ? itemsFrom(stats) : FALLBACK;
   return (
     <div
       role="region"
       aria-label="Indicadores del sistema"
       className="tr flex w-full overflow-hidden border-y border-[#DCE4EF] bg-white/70 py-4"
     >
-      <Track />
-      <Track hidden />
+      <Track items={items} />
+      <Track items={items} hidden />
     </div>
   );
 }

@@ -360,7 +360,7 @@ export function OperationsDashboard() {
   }
 
   // Sin sesión con la API ni vista previa pedida: pantalla de acceso en lugar de la demo.
-  if (!data.live && !preview) {
+  if (!data.live && !data.awaitingCut && !preview) {
     return (
       <ConnectGate
         busy={data.restoring || data.loading}
@@ -402,6 +402,7 @@ export function OperationsDashboard() {
           user={data.user}
           loading={data.loading}
           error={data.error}
+          waiting={data.awaitingCut}
           onLogin={data.login}
           onLogout={() => void data.logout()}
           onRetry={data.retry}

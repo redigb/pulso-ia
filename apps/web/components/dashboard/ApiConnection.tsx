@@ -13,32 +13,47 @@ type BarProps = {
   user: Usuario | null;
   loading: boolean;
   error: string;
+  /** Sesión iniciada, pero el servidor todavía no publica el primer corte. */
+  waiting?: boolean;
   onLogin: (email: string, password: string) => Promise<void>;
   onLogout: () => void;
   onRetry: () => void;
 };
 
 /** Franja discreta sobre el contenido: de dónde salen los datos y cómo conectar la API. */
-export function ApiConnectionBar({ mode, user, loading, error, onLogin, onLogout, onRetry }: BarProps) {
+export function ApiConnectionBar({ mode, user, loading, error, waiting = false, onLogin, onLogout, onRetry }: BarProps) {
   const [open, setOpen] = useState(false);
   const live = mode === "live";
+  const signedIn = live || waiting;
 
   return (
     <div
       className={cn(
         "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[10px] border px-4 py-2 text-[13px]",
-        error ? "border-danger/30 bg-white" : "border-line bg-white",
+        error
+          ? "border-danger/30 bg-white"
+          : waiting
+            ? "border-brand-cyan/40 bg-[#EAFBFD]"
+            : "border-line bg-white",
       )}
     >
       <p className="flex min-w-0 items-center gap-2 text-ink-muted" role="status">
         <span
-          className={cn("size-2 shrink-0 rounded-full", live ? "bg-ok" : "bg-risk-none-dot")}
+          className={cn(
+            "size-2 shrink-0 rounded-full",
+            live ? "bg-ok" : waiting ? "bg-brand-cyan motion-safe:animate-pulse" : "bg-risk-none-dot",
+          )}
           aria-hidden="true"
         />
         {live ? (
           <span className="truncate">
             API en vivo · <span className="font-semibold text-ink">{user?.nombre ?? "Sesión activa"}</span>
             {user?.rol && <> · {user.rol}</>}
+          </span>
+        ) : waiting ? (
+          <span className="text-ink">
+            <span className="font-semibold">Conectado al servidor</span> · Esperando publicación del primer corte del
+            modelo
           </span>
         ) : API_ENABLED ? (
           <span>Datos de demostración · sin conexión a la API</span>
@@ -65,11 +80,22 @@ export function ApiConnectionBar({ mode, user, loading, error, onLogin, onLogout
             </button>
           </span>
         )}
-        {live ? (
+        {waiting && !error && (
+          <button
+            type="button"
+            onClick={onRetry}
+            disabled={loading}
+            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-[6px] px-2 font-semibold text-brand-blue hover:bg-white disabled:opacity-60"
+          >
+            <RefreshCw className="size-3.5" aria-hidden="true" />
+            Comprobar de nuevo
+          </button>
+        )}
+        {signedIn ? (
           <button
             type="button"
             onClick={onLogout}
-            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-[6px] border border-line px-2.5 font-semibold text-ink hover:bg-surface"
+            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-[6px] border border-line bg-white px-2.5 font-semibold text-ink hover:bg-surface"
           >
             <LogOut className="size-3.5" aria-hidden="true" />
             Cerrar sesión

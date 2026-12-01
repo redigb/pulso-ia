@@ -78,7 +78,7 @@ export function ConnectGate({ busy, error, onLogin, onPreview }: GateProps) {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="min-h-svh bg-[#F4F7FB]">
+    <div className="gate-dots min-h-svh">
       <main className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 pt-4 pb-16 sm:px-6 sm:pt-6 lg:gap-8 lg:px-8 lg:pt-8">
         {/* 1 · Bloque protagonista */}
         <section
@@ -86,6 +86,7 @@ export function ConnectGate({ busy, error, onLogin, onPreview }: GateProps) {
           className="relative isolate overflow-hidden rounded-3xl bg-[#101F50] text-white"
         >
           <Waves />
+          <Beam />
 
           {/* Recorte superior izquierdo: logo + estado de la API */}
           <div className="absolute top-0 left-0 z-10 rounded-br-3xl bg-[#F4F7FB] pr-4 pb-3 sm:pr-5 sm:pb-4">
@@ -250,7 +251,7 @@ function Notch() {
       className="pointer-events-none absolute -top-px -right-px"
     >
       <path d={`${outline} L${W} ${W} V0 H0 Z`} fill="#F4F7FB" />
-      <path d={outline} fill="none" stroke="#DCE4EF" strokeWidth="1" />
+      <path d={outline} fill="none" strokeWidth="1" className="gate-notch-line" />
     </svg>
   );
 }
@@ -323,5 +324,14 @@ function Waves() {
         />
       ))}
     </svg>
+  );
+}
+
+/** Haz de luz azul/cian que cruza el bloque navy muy despacio (se detiene con movimiento reducido). */
+function Beam() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+      <div className="gate-beam absolute top-[-40%] left-[10%] h-[180%] w-[38%] bg-[linear-gradient(90deg,transparent,rgb(0_105_217/0.38)_35%,rgb(0_220_235/0.3)_55%,transparent)] blur-2xl" />
+    </div>
   );
 }

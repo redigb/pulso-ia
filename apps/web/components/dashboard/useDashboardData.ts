@@ -39,6 +39,8 @@ export function useDashboardData() {
   const [zones, setZones] = useState<MapaZonas>(mockZoneMap);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  /** Sesión válida, pero el servidor aún no publica cortes: el panel sigue con la demo. */
+  const [awaitingCut, setAwaitingCut] = useState(false);
   /** Retomando una sesión guardada en la pestaña (al montar). */
   const [restoring, setRestoring] = useState(false);
   const request = useRef(0);
@@ -46,6 +48,7 @@ export function useDashboardData() {
   const resetToDemo = useCallback((message = "") => {
     request.current++;
     setMode("demo");
+    setAwaitingCut(false);
     setUser(null);
     setCuts(DEMO_CUTS);
     setCutId(DEMO_LATEST);
@@ -83,6 +86,7 @@ export function useDashboardData() {
         setContracts(alerts);
         setZones(zoneMap ?? { ...mockZoneMap, run_id: runId, zonas: [], otras_zonas: { contratos: 0, priorizadas: 0 } });
         setMode("live");
+        setAwaitingCut(false);
         if (nextUser) setUser(nextUser);
         if (!zoneMap) setError("No se pudo cargar el mapa por zonas.");
       } catch (e) {
@@ -102,8 +106,10 @@ export function useDashboardData() {
       try {
         const cortes = await api.getCortes();
         if (cortes.length === 0) {
+          // Sesión válida sin corridas publicadas: entra al panel con la demo mientras tanto.
+          setUser(nextUser);
+          setAwaitingCut(true);
           setLoading(false);
-          setError("La API no tiene cortes publicados todavía. Seguimos con la demo.");
           return;
         }
         const options: CutOption[] = cortes.map((c) => ({
@@ -245,6 +251,7 @@ export function useDashboardData() {
     zones,
     loading,
     restoring,
+    awaitingCut,
     error,
     login,
     logout,

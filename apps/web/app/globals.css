@@ -1622,12 +1622,64 @@
   }
 }
 .gate-card {
-  animation: gate-card-in 360ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  /* backwards: tras la entrada, el transform vuelve a ser libre para el hover. */
+  animation: gate-card-in 360ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  transition:
+    transform 240ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 200ms ease,
+    box-shadow 240ms ease;
+}
+.gate-card .gate-notch-line {
+  stroke: #dce4ef;
+  transition: stroke 200ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gate-card:hover {
+    transform: translateY(-4px);
+    border-color: rgb(0 220 235 / 0.75);
+    box-shadow: 0 18px 32px -22px rgb(16 31 80 / 0.45);
+  }
+  .gate-card:hover .gate-notch-line {
+    stroke: rgb(0 220 235 / 0.75);
+  }
+}
+
+/* Textura de puntos muy tenue sobre el fondo claro de la pantalla de acceso. */
+.gate-dots {
+  background-color: #f4f7fb;
+  background-image: radial-gradient(rgb(16 31 80 / 0.075) 1px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+
+/* Haz de luz que recorre lentamente el bloque navy. Solo transform y opacidad. */
+@keyframes gate-beam {
+  0% {
+    transform: translate3d(-35%, 0, 0) rotate(-14deg);
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(35%, 0, 0) rotate(-14deg);
+    opacity: 0.55;
+  }
+}
+.gate-beam {
+  transform: rotate(-14deg);
+  animation: gate-beam 14s ease-in-out infinite alternate;
+  will-change: transform;
 }
 @media (prefers-reduced-motion: reduce) {
   .gate-card {
     animation-name: gate-card-fade;
     animation-duration: 200ms;
+  }
+  .gate-beam {
+    animation: none;
+  }
+  .gate-card:hover {
+    transform: none;
   }
   @keyframes gate-card-fade {
     from {

@@ -3,6 +3,9 @@
  *
  * - Base URL desde NEXT_PUBLIC_API_URL. Si la variable existe pero está vacía, el panel queda en
  *   modo demo (mockContracts.ts) y no intenta conectarse.
+ * - En desarrollo o en localhost las peticiones van al proxy de Next (/api/pulso/* y /auth/*, ver
+ *   next.config.ts), del mismo origen: no dependen de que la API tenga localhost en CORS_ORIGINS.
+ *   En producción se llama directo a NEXT_PUBLIC_API_URL.
  * - Access token (JWT, 15 min) en memoria y espejado en sessionStorage (muere al cerrar la
  *   pestaña; nunca en localStorage). El refresh token es una cookie httpOnly que pone la API.
  * - Cada petición lleva `Authorization: Bearer <token>`. Ante un 401 se intenta una vez
@@ -19,6 +22,22 @@ export const API_URL = (RAW_URL === undefined ? DEFAULT_API_URL : RAW_URL.trim()
 export const API_ENABLED = API_URL.length > 0;
 
 const TOKEN_KEY = "pulso.access_token";
+
+/** Prefijo del proxy de next.config.ts. */
+const PROXY_BASE = "/api/pulso";
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+/** true en `next dev` (incluye red local y túneles) o al servir la app desde localhost. */
+export function usesProxy(): boolean {
+  if (process.env.NODE_ENV === "development") return true;
+  return typeof window !== "undefined" && LOCAL_HOSTS.has(window.location.hostname);
+}
+
+/** URL final de `path`. Por el proxy, /auth/* va sin prefijo para que viaje la cookie (Path=/auth). */
+function urlFor(path: string): string {
+  if (!usesProxy()) return `${API_URL}${path}`;
+  return path.startsWith("/auth/") ? path : `${PROXY_BASE}${path}`;
+}
 
 // --- Tipos de la API --------------------------------------------------------------------------
 
@@ -140,9 +159,14 @@ async function rawFetch(path: string, init: RequestInit = {}, token = readStored
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
   try {
-    return await fetch(`${API_URL}${path}`, { ...init, headers, credentials: "include" });
+    return await fetch(urlFor(path), { ...init, headers, credentials: "include" });
   } catch {
-    throw new ApiError(0, "No se pudo contactar la API. Revisa tu conexión o la configuración de CORS.");
+    throw new ApiError(
+      0,
+      usesProxy()
+        ? "No se pudo contactar la API a través del proxy local. Revisa que el servidor de Next esté corriendo."
+        : "No se pudo contactar la API. Revisa tu conexión o la configuración de CORS.",
+    );
   }
 }
 

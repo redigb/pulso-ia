@@ -56,21 +56,24 @@ with TestClient(app) as cl:
     H_sup = {"Authorization": f"Bearer {sup['access_token']}"}
 
     # --- alertas
-    cortes = cl.get("/cortes", headers=H_an).json()
-    check(len(cortes) == 2 and str(cortes[0]["fecha_corte"]) == "2026-11-01", "/cortes: 2 cortes, último 2026-11-01", cortes)
-    a = cl.get("/alertas", headers=H_an).json()
+    # El seed 003 (panel web) agrega una corrida más reciente (S48, 29 nov) con otros 12 contratos.
+    # Esta suite prueba el seed 001/002: fija su corrida más nueva (corte 2026-11-01) con RUN.
+    cortes = [c for c in cl.get("/cortes", headers=H_an).json() if str(c["fecha_corte"]) <= "2026-11-01"]
+    check(len(cortes) == 2 and str(cortes[0]["fecha_corte"]) == "2026-11-01", "/cortes: 2 cortes del seed demo, último 2026-11-01", cortes)
+    RUN = cortes[0]["run_id"]
+    a = cl.get(f"/alertas?run_id={RUN}", headers=H_an).json()
     check(a["total"] == 30 and a["priorizadas"] == 3 and len(a["items"]) == 3, "/alertas: 30 contratos, 3 priorizadas", a.get("priorizadas"))
     top = a["items"][0]
     check(top["rank"] == 1 and top["priorizada"] and top["recomendacion_agente"], "top 1 con recomendación del agente")
-    todas = cl.get("/alertas?solo_priorizadas=false&estado_senal=sin_senal", headers=H_an).json()
+    todas = cl.get(f"/alertas?run_id={RUN}&solo_priorizadas=false&estado_senal=sin_senal", headers=H_an).json()
     check(todas["filtradas"] == 4 and all(i["estado_senal"] == "sin_senal" for i in todas["items"]), "filtro estado_senal=sin_senal → 4")
-    check(cl.get("/alertas?solo_priorizadas=false&buscar=cli00004", headers=H_an).json()["filtradas"] == 1, "buscar por código")
+    check(cl.get(f"/alertas?run_id={RUN}&solo_priorizadas=false&buscar=cli00004", headers=H_an).json()["filtradas"] == 1, "buscar por código")
     viejo_run = cortes[1]["run_id"]
     check(cl.get(f"/alertas?run_id={viejo_run}", headers=H_an).json()["run_id"] == viejo_run, "alertas de un corte anterior")
     check(cl.get("/alertas?run_id=999", headers=H_an).status_code == 404, "corrida inexistente → 404")
 
     # --- ficha
-    f = cl.get(f"/contratos/{top['client_code']}", headers=H_an).json()
+    f = cl.get(f"/contratos/{top['client_code']}?run_id={RUN}", headers=H_an).json()
     check(f["alerta"]["client_code"] == top["client_code"] and len(f["historial"]) == 2 and len(f["cuotas"]) == 4,
           "ficha: alerta + historial 2 cortes + 4 cuotas")
     check(cl.get("/contratos/CLI99999", headers=H_an).status_code == 404, "ficha contrato inexistente → 404")
@@ -117,12 +120,12 @@ with TestClient(app) as cl:
     check("estado_senal" in cl.get("/politicas/piezas", headers=H_an).json()["campos_texto"], "catálogo de piezas")
     reglas = [{"nombre": "Caída real sube", "campo": "estado_senal", "op": "eq", "valor": "caida_actividad", "ajuste": 0.5},
               {"nombre": "Con soporte no se cobra", "campo": "soporte_estado", "op": "in", "valor": ["solicitado", "en_atencion"], "excluir": True}]
-    sim = cl.post("/alertas/simular", headers=H_an, json={"rules": reglas}).json()
+    sim = cl.post("/alertas/simular", headers=H_an, json={"rules": reglas, "run_id": RUN}).json()
     check(all(i["estado_senal"] == "caida_actividad" for i in sim["items"]) and sim["entran"], "simular: caída de actividad sube al top", sim.get("entran"))
     check(cl.post("/politicas/cobranza-semanal", headers=H_an, json={"rules": reglas}).status_code == 403, "analista no cambia reglas → 403")
     r = cl.post("/politicas/cobranza-semanal", headers=H_sup, json={"rules": reglas, "prioritization_ratio": 0.2})
     check(r.status_code == 201 and r.json()["version"] == 2 and r.json()["is_active"], "supervisor guarda v2 activa", r.text)
-    a2 = cl.get("/alertas", headers=H_an).json()
+    a2 = cl.get(f"/alertas?run_id={RUN}", headers=H_an).json()
     check(a2["politica"]["version"] == 2 and a2["priorizadas"] == 6, "alertas usan v2 al instante (20% → 6)", a2["priorizadas"])
     check(all("Caída real sube" in i["reglas_aplicadas"] for i in a2["items"][:4]), "reglas_aplicadas visibles")
     check(len(cl.get("/politicas/cobranza-semanal/versiones", headers=H_an).json()) == 2, "historial de versiones")
@@ -130,20 +133,20 @@ with TestClient(app) as cl:
     check(r.status_code == 422, "regla inválida (gt sobre texto) → 422")
 
     # --- mapa por zonas y GPS sin ubicación (opción 2)
-    m = cl.get("/alertas/zonas", headers=H_an).json()
+    m = cl.get(f"/alertas/zonas?run_id={RUN}", headers=H_an).json()
     check(len(m["zonas"]) == 3 and all(z["contratos"] >= 5 for z in m["zonas"]), "mapa: 3 zonas visibles, todas con >= 5 contratos", m.get("zonas"))
     check(m["otras_zonas"]["contratos"] == 2, "mapa: zona rara + sin GPS van a otras_zonas")
     check(all("lat" not in k or k == "centro_lat" for z in m["zonas"] for k in z), "mapa: solo centros de celda")
     z0 = m["zonas"][0]["zona_id"]
-    lz = cl.get(f"/alertas?solo_priorizadas=false&zona_id={z0}", headers=H_an).json()
+    lz = cl.get(f"/alertas?run_id={RUN}&solo_priorizadas=false&zona_id={z0}", headers=H_an).json()
     check(lz["filtradas"] == m["zonas"][0]["contratos"], "tocar zona -> lista filtrada por zona")
-    raro = cl.get("/contratos/CLI00029", headers=H_an).json()
+    raro = cl.get(f"/contratos/CLI00029?run_id={RUN}", headers=H_an).json()
     check(raro["alerta"]["zona_id"] is None and all(h["zona_id"] is None for h in raro["historial"]), "zona con < 5 contratos no se revela en la ficha")
-    f7 = cl.get("/contratos/CLI00007", headers=H_an).json()
+    f7 = cl.get(f"/contratos/CLI00007?run_id={RUN}", headers=H_an).json()
     check(f7["gps"]["dias_con_datos"] == 28 and f7["gps"]["dias_casi_sin_senal"] == 28 and f7["gps"]["eventos_manipulacion"] == 3, "ficha GPS: sin señal + manipulación", f7["gps"])
-    f3 = cl.get("/contratos/CLI00003", headers=H_an).json()["gps"]
+    f3 = cl.get(f"/contratos/CLI00003?run_id={RUN}", headers=H_an).json()["gps"]
     check(f3["km_por_dia_ultimos_7"] < f3["km_por_dia_previos_21"], "ficha GPS: caída de km en la última semana", f3)
-    check(len(cl.get("/contratos/CLI00030", headers=H_an).json()["serie_gps"]) == 0, "sin GPS: serie vacía, sin error")
+    check(len(cl.get(f"/contratos/CLI00030?run_id={RUN}", headers=H_an).json()["serie_gps"]) == 0, "sin GPS: serie vacía, sin error")
     check(cl.get("/alertas?zona_id=abc", headers=H_an).status_code == 422, "zona_id inválida -> 422")
 
     # --- usuarios por invitación (admin)

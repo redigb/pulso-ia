@@ -54,6 +54,9 @@ def _rol_api(conn, rol: str) -> None:
         conn.execute(sql.SQL("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA {} TO {}").format(e, r))
     # El registro de migraciones no es asunto de la API.
     conn.execute(sql.SQL("REVOKE ALL ON migraciones_aplicadas FROM {}").format(r))
+    # Auditoría de firmas (008): la API solo inserta. El trigger también lo impide; esto es la 2.ª capa.
+    if conn.execute("SELECT to_regclass('cobranza.web_aprobaciones') IS NOT NULL AS existe").fetchone()[0]:
+        conn.execute(sql.SQL("REVOKE UPDATE ON cobranza.web_aprobaciones FROM {}").format(r))
     print(f"== usuario {rol}: SELECT/INSERT/UPDATE en {', '.join(ESQUEMAS_API)}")
 
 

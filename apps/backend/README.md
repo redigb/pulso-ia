@@ -93,6 +93,17 @@ Documentación interactiva en **`/docs`** (Swagger). Todo, salvo `/auth/login`, 
 | POST | `/usuarios/{id}/restablecer` | Anula la clave, cierra sesiones y devuelve un enlace nuevo | admin |
 | POST | `/usuarios/{id}/cerrar-sesiones` | Lo saca de todos sus dispositivos **al instante**, sin darlo de baja | admin |
 | POST | `/usuarios/{id}/desbloquear` | Quita el bloqueo por 5 claves incorrectas sin esperar 15 min | admin |
+| GET | `/web/contract-alerts` | **Panel web:** la corrida (`run_id`, por defecto la vigente) como `ContractAlert[]` en camelCase, idéntico a `apps/web/data/mockContracts.ts` | todos |
+| GET | `/web/contract-alerts/{client_code}` | Un `ContractAlert` | todos |
+| POST | `/web/contract-alerts/{client_code}/aprobar` | `{mensaje, runId?}` → **firma del analista**: SHA-256 del texto exacto en `cobranza.web_aprobaciones` (solo inserción) + gestión por WhatsApp. 409 si ya se firmó ese texto | todos |
+| POST | `/web/contract-alerts/{client_code}/acuerdo` | `Agreement` del panel (`amount`, `promiseDate`, `followUpDate`, `note`) → gestión con acuerdo; devuelve el `ContractAlert` | todos |
+| POST | `/web/contract-alerts/{client_code}/soporte-tecnico` | `TechSupport` del panel; exige `driverConfirmed: true` (regla de `/gestiones`) | todos |
+
+El módulo `web/` es solo un **adaptador**: no recalcula el riesgo (el panel lo hace en vivo con
+`apps/web/lib/risk.ts`). Traduce la lista priorizada, el GPS diario (6 semanas hasta el corte, nunca
+después), las cuotas y las gestiones a la forma de `ContractAlert`. Los contratos sin ficha operativa
+(columnas de la migración 008 en NULL, p. ej. los cargados del Excel) salen con valores por defecto
+(`vehicleType: "Auto"`, `shiftLabel: "Sin dato"`, alias `Contrato CLI…`, meta = km promedio).
 
 Formato de una regla Lego:
 
@@ -119,7 +130,7 @@ uvicorn app.main:app --reload     # http://localhost:8000/docs
 
 ```bash
 python -m scripts.migrar --seed-demo     # base de prueba VACÍA (DATABASE_URL) con migraciones + demo
-python -m tests                          # 104 comprobaciones de punta a punta
+python -m tests                          # 142 comprobaciones de punta a punta (4 suites)
 ```
 
 Cada push a `main` que toque `apps/backend` corre las pruebas en GitHub Actions, construye la imagen

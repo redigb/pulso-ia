@@ -8,6 +8,18 @@ ml/outputs/
 *.xls
 *.parquet
 *.zip
+*.csv
+*.tsv
+*.sql
+*.sql.gz
+*.dump
+# Excepciones explícitas: esquema, migraciones y semillas SINTÉTICAS del backend.
+# Cualquier otro .sql/.csv (dumps, exportaciones) queda ignorado.
+!apps/backend/schema_risk.sql
+!apps/backend/db/migrations/*.sql
+!apps/backend/db/seeds/*.sql
+# Fixtures sintéticos para pruebas (nunca datos reales)
+!**/fixtures/synthetic/*.csv
 
 # =========================================================
 #  Claude / herramientas locales

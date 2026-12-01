@@ -108,7 +108,7 @@ export function FooterSection() {
                 href="/dashboard"
                 className={`mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/25 bg-white/5 px-5 text-[15px] font-semibold text-white hover:border-[#00DCEB]/60 hover:bg-white/10 ${PX_PRESS} ${PX_FOCUS_DARK}`}
               >
-                Explorar Demo en Vivo
+                Ingresar al panel
                 <ArrowRight
                   className="size-4"
                   strokeWidth={2.25}

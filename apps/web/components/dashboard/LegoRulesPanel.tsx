@@ -34,7 +34,9 @@ export function LegoRulesPanel({ id, policy, total, movedCount, onChange }: Prop
             Reglas Lego
           </h2>
           <p className="mt-0.5 text-[14px] text-ink-muted" aria-live="polite">
-            {isBase
+            {total === 0
+              ? "Sin corte cargado: ajusta y publica las reglas; el ranking aparece cuando haya contratos."
+              : isBase
               ? "Política base activa. Cada cambio recalcula el ranking al instante."
               : `${movedCount} ${movedCount === 1 ? "contrato cambia" : "contratos cambian"} de puesto frente a la política base.`}
           </p>
@@ -71,7 +73,7 @@ export function LegoRulesPanel({ id, policy, total, movedCount, onChange }: Prop
       <div className="grid gap-x-8 gap-y-7 px-5 py-6 md:grid-cols-2 xl:grid-cols-4">
         <Control
           label="Capacidad de gestión (Top %)"
-          value={`${policy.capacidadTopPct}% · ${topCount(total, policy.capacidadTopPct)}`}
+          value={total ? `${policy.capacidadTopPct}% · ${topCount(total, policy.capacidadTopPct)}` : `${policy.capacidadTopPct}%`}
         >
           <Slider
             aria-label="Capacidad de gestión, porcentaje de la cartera"

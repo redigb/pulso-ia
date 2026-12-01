@@ -1,15 +1,15 @@
 /**
  * Cliente de la API de PULSO IA (FastAPI). Ver apps/backend/README.md → "Login desde la web".
  *
- * - Base URL desde NEXT_PUBLIC_API_URL. Si la variable existe pero está vacía, el panel queda en
- *   modo demo (mockContracts.ts) y no intenta conectarse.
- * - En desarrollo o en localhost las peticiones van al proxy de Next (/api/pulso/* y /auth/*, ver
- *   next.config.ts), del mismo origen: no dependen de que la API tenga localhost en CORS_ORIGINS.
- *   En producción se llama directo a NEXT_PUBLIC_API_URL.
+ * - Todas las peticiones van al mismo origen bajo /api/* y Next las reenvía a la API (rewrite de
+ *   next.config.ts, destino NEXT_PUBLIC_API_URL). Igual en desarrollo y en producción: no depende
+ *   de CORS y la cookie de refresh es del propio sitio.
+ * - La API pone el refresh token en una cookie httpOnly con Path=/api/auth (COOKIE_PATH), así el
+ *   navegador solo la envía a /api/auth/refresh y /api/auth/logout.
  * - Access token (JWT, 15 min) en memoria y espejado en sessionStorage (muere al cerrar la
- *   pestaña; nunca en localStorage). El refresh token es una cookie httpOnly que pone la API.
- * - Cada petición lleva `Authorization: Bearer <token>`. Ante un 401 se intenta una vez
- *   POST /auth/refresh y se repite la petición.
+ *   pestaña; nunca en localStorage). Cada petición lleva `Authorization: Bearer <token>`. Ante un
+ *   401 se intenta una vez POST /auth/refresh y se repite la petición.
+ * - NEXT_PUBLIC_API_URL vacía desactiva la API: el panel lo explica en vez de cargar datos.
  */
 
 import type { Agreement, ContractAlert, TechSupport } from "@/data/mockContracts";
@@ -17,27 +17,16 @@ import type { Agreement, ContractAlert, TechSupport } from "@/data/mockContracts
 const DEFAULT_API_URL = "https://api.147-224-236-134.sslip.io";
 
 const RAW_URL = process.env.NEXT_PUBLIC_API_URL;
-/** `undefined` → valor por defecto; cadena vacía → API desactivada (solo demo). */
+/** `undefined` → valor por defecto; cadena vacía → API desactivada. */
 export const API_URL = (RAW_URL === undefined ? DEFAULT_API_URL : RAW_URL.trim()).replace(/\/+$/, "");
 export const API_ENABLED = API_URL.length > 0;
 
 const TOKEN_KEY = "pulso.access_token";
 
-/** Prefijo del proxy de next.config.ts. */
-const PROXY_BASE = "/api/pulso";
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+/** Prefijo del rewrite de next.config.ts. */
+const PROXY_BASE = "/api";
 
-/** true en `next dev` (incluye red local y túneles) o al servir la app desde localhost. */
-export function usesProxy(): boolean {
-  if (process.env.NODE_ENV === "development") return true;
-  return typeof window !== "undefined" && LOCAL_HOSTS.has(window.location.hostname);
-}
-
-/** URL final de `path`. Por el proxy, /auth/* va sin prefijo para que viaje la cookie (Path=/auth). */
-function urlFor(path: string): string {
-  if (!usesProxy()) return `${API_URL}${path}`;
-  return path.startsWith("/auth/") ? path : `${PROXY_BASE}${path}`;
-}
+const urlFor = (path: string) => `${PROXY_BASE}${path}`;
 
 // --- Tipos de la API --------------------------------------------------------------------------
 
@@ -161,28 +150,35 @@ async function rawFetch(path: string, init: RequestInit = {}, token = readStored
   try {
     return await fetch(urlFor(path), { ...init, headers, credentials: "include" });
   } catch {
-    throw new ApiError(
-      0,
-      usesProxy()
-        ? "No se pudo contactar la API a través del proxy local. Revisa que el servidor de Next esté corriendo."
-        : "No se pudo contactar la API. Revisa tu conexión o la configuración de CORS.",
-    );
+    throw new ApiError(0, "No se pudo contactar el servidor. Revisa tu conexión e inténtalo de nuevo.");
   }
 }
 
 let refreshing: Promise<boolean> | null = null;
 
-/** Pide un access token nuevo con la cookie httpOnly de refresh. Comparte la promesa en curso. */
+async function tryRefresh(): Promise<boolean> {
+  try {
+    const res = await rawFetch("/auth/refresh", { method: "POST" }, null);
+    if (!res.ok) return false;
+    const data = (await res.json()) as TokenOut;
+    setToken(data.access_token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pide un access token nuevo con la cookie httpOnly de refresh. Comparte la promesa en curso.
+ * La API rota el refresh token en cada uso: si otra pestaña lo renovó al mismo tiempo, nuestro
+ * intento llega con la cookie vieja y falla. Por eso se reintenta una vez, ya con la cookie nueva.
+ */
 async function refresh(): Promise<boolean> {
   refreshing ??= (async () => {
     try {
-      const res = await rawFetch("/auth/refresh", { method: "POST" }, null);
-      if (!res.ok) return false;
-      const data = (await res.json()) as TokenOut;
-      setToken(data.access_token);
-      return true;
-    } catch {
-      return false;
+      if (await tryRefresh()) return true;
+      await new Promise((r) => setTimeout(r, 400));
+      return await tryRefresh();
     } finally {
       refreshing = null;
     }
@@ -190,11 +186,22 @@ async function refresh(): Promise<boolean> {
   return refreshing;
 }
 
+/** Se emite en `window` cuando la sesión terminó (401 que ni el refresh pudo salvar). */
+export const SESSION_EXPIRED_EVENT = "pulso:session-expired";
+
+function notifySessionExpired() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!API_ENABLED) throw new ApiError(0, "La API no está configurada (NEXT_PUBLIC_API_URL vacía).");
+  const hadSession = Boolean(readStoredToken());
   let res = await rawFetch(path, init);
   if (res.status === 401 && (await refresh())) res = await rawFetch(path, init);
-  if (res.status === 401) setToken(null);
+  if (res.status === 401) {
+    setToken(null);
+    if (hadSession) notifySessionExpired();
+  }
   if (!res.ok) throw await errorFrom(res);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -222,9 +229,11 @@ export async function restoreSession(): Promise<Usuario | null> {
   if (!API_ENABLED || !readStoredToken()) return null;
   try {
     return await me();
-  } catch {
-    setToken(null);
-    return null;
+  } catch (e) {
+    // 401: la sesión terminó (request ya borró el token). Otro error (red caída, 5xx): la sesión
+    // puede seguir viva, así que se conserva el token y se informa el motivo.
+    if (e instanceof ApiError && e.status === 401) return null;
+    throw e;
   }
 }
 
@@ -263,6 +272,421 @@ export const registerAgreement = (clientCode: string, agreement: Agreement, runI
 /** La API exige driverConfirmed = true (si no, 422). */
 export const registerTechSupport = (clientCode: string, support: TechSupport, runId?: number) =>
   post<ContractAlert>(`${contractPath(clientCode)}/soporte-tecnico`, { ...support, runId });
+
+// --- Cobranza: gestiones, acuerdos y agenda ---------------------------------------------------
+// No dependen de una corrida del modelo: basta con que el contrato exista en risk.contracts.
+
+export type Canal = "llamada" | "whatsapp" | "sms" | "visita" | "otro";
+export type ResultadoGestion = "contactado" | "no_contesta" | "acuerdo" | "averia_confirmada" | "rechaza" | "otro";
+export type TipoAcuerdo = "pago_total" | "pago_parcial" | "reprogramacion" | "otro";
+export type EstadoAcuerdo = "pendiente" | "cumplido" | "incumplido" | "cancelado";
+
+export const CANAL_LABEL: Record<Canal, string> = {
+  llamada: "Llamada",
+  whatsapp: "WhatsApp",
+  sms: "SMS",
+  visita: "Visita",
+  otro: "Otro",
+};
+
+export const RESULTADO_LABEL: Record<ResultadoGestion, string> = {
+  contactado: "Contactado",
+  no_contesta: "No contesta",
+  acuerdo: "Acuerdo de pago",
+  averia_confirmada: "Avería confirmada",
+  rechaza: "Rechaza",
+  otro: "Otro",
+};
+
+export const TIPO_ACUERDO_LABEL: Record<TipoAcuerdo, string> = {
+  pago_total: "Pago total",
+  pago_parcial: "Pago parcial",
+  reprogramacion: "Reprogramación",
+  otro: "Otro",
+};
+
+export interface GestionIn {
+  client_code: string;
+  prediction_id?: number | null;
+  canal: Canal;
+  resultado: ResultadoGestion;
+  comentario?: string | null;
+  /** Obligatorio si resultado = "acuerdo"; prohibido en otro caso. */
+  acuerdo?: {
+    tipo: TipoAcuerdo;
+    monto?: number | null;
+    fecha_compromiso?: string | null;
+    fecha_seguimiento: string;
+    detalle?: string | null;
+  } | null;
+  /** Solo si resultado = "averia_confirmada". */
+  soporte?: { descripcion: string } | null;
+}
+
+export interface GestionOut {
+  id: number;
+  client_code: string;
+  canal: Canal;
+  resultado: ResultadoGestion;
+  comentario: string | null;
+  creado_en: string;
+  acuerdo: { id: number; fecha_seguimiento: string; estado: EstadoAcuerdo } | null;
+  soporte: { id: number; estado: string } | null;
+}
+
+/** Un acuerdo pendiente en la agenda. El analista solo recibe los suyos (lo filtra el backend). */
+export interface Seguimiento {
+  id: number;
+  client_code: string;
+  vehicle_code: string;
+  tipo: TipoAcuerdo;
+  /** Decimal serializado por FastAPI como texto. */
+  monto: string | number | null;
+  fecha_compromiso: string | null;
+  fecha_seguimiento: string;
+  vencido: boolean;
+  detalle: string | null;
+  gestion_id: number;
+  gestor: string;
+}
+
+export const registerGestion = (body: GestionIn) => post<GestionOut>("/gestiones", body);
+
+export function getSeguimientos(opts: { desde?: string; hasta?: string; incluirVencidos?: boolean } = {}) {
+  const q = new URLSearchParams();
+  if (opts.desde) q.set("desde", opts.desde);
+  if (opts.hasta) q.set("hasta", opts.hasta);
+  q.set("incluir_vencidos", String(opts.incluirVencidos ?? true));
+  return request<Seguimiento[]>(`/seguimientos?${q}`);
+}
+
+/** Cerrar (cumplido / incumplido / cancelado) o reprogramar. El analista solo edita los suyos (403). */
+export const updateAcuerdo = (
+  id: number,
+  body: { estado?: EstadoAcuerdo; fecha_seguimiento?: string; detalle?: string },
+) => request<{ id: number; estado: EstadoAcuerdo; fecha_seguimiento: string }>(`/acuerdos/${encodeURIComponent(id)}`, {
+  method: "PATCH",
+  body: JSON.stringify(body),
+});
+
+/** Fecha de hoy en Lima (YYYY-MM-DD): el backend valida fechas contra ese día. */
+export function todayLima(offsetDays = 0): string {
+  const d = new Date(Date.now() + offsetDays * 86_400_000);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(d);
+}
+
+// --- Políticas (Reglas Lego) ------------------------------------------------------------------
+
+/** Única política que usa la cola semanal (seed y migraciones del backend). */
+export const POLICY_NAME = "cobranza-semanal";
+
+export type CampoRegla =
+  | "final_probability"
+  | "financial_probability"
+  | "mobility_probability"
+  | "evidence_quality"
+  | "gps_coverage_7d"
+  | "distance_ratio_7d_28d"
+  | "estado_senal"
+  | "risk_level"
+  | "ultima_gestion_resultado"
+  | "soporte_estado";
+
+/** Pieza "si <campo> <op> <valor> entonces <ajuste | excluir>" (politicas/reglas.py). */
+export interface Regla {
+  nombre: string;
+  campo: CampoRegla;
+  op: "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "in";
+  valor: number | string | (number | string)[];
+  ajuste?: number;
+  excluir?: boolean;
+  activa?: boolean;
+}
+
+export interface Politica {
+  policy_version_id: number;
+  policy_name: string;
+  version: number;
+  prioritization_ratio: number;
+  rounding_rule: "floor" | "ceil" | "nearest";
+  prediction_horizon_days: number;
+  target_definition_version: string;
+  rules: Regla[];
+  is_active: boolean;
+  effective_from: string | null;
+  created_at: string;
+  created_by: number | null;
+}
+
+export interface PoliticaVersion extends Politica {
+  creado_por: string | null;
+}
+
+const policyPath = (name: string) => `/politicas/${encodeURIComponent(name)}`;
+
+/** 404 si la política aún no existe en la base (la crea quien carga el modelo). */
+export const getPolicy = (name = POLICY_NAME) => request<Politica>(policyPath(name));
+
+export const getPolicyVersions = (name = POLICY_NAME) =>
+  request<PoliticaVersion[]>(`${policyPath(name)}/versiones`);
+
+/** Guarda una versión nueva y la deja activa. Solo supervisor y admin (403 para analista). */
+export const publishPolicy = (
+  body: { prioritization_ratio?: number; rounding_rule?: Politica["rounding_rule"]; rules: Regla[] },
+  name = POLICY_NAME,
+) => post<Politica>(policyPath(name), body);
+
+/** Una fila de cobranza.alertas después de aplicar las reglas (alertas/schemas.py → Alerta). */
+export interface AlertaServidor {
+  prediction_id: number;
+  run_id: number;
+  fecha_corte: string;
+  client_code: string;
+  vehicle_code: string;
+  final_probability: number;
+  financial_probability: number | null;
+  mobility_probability: number | null;
+  risk_level: string | null;
+  risk_rank: number | null;
+  evidence_quality: number | null;
+  gps_coverage_7d: number | null;
+  distance_ratio_7d_28d: number | null;
+  estado_senal: "normal" | "sin_senal" | "caida_actividad" | "sin_datos";
+  ultima_gestion_resultado: string | null;
+  soporte_estado: string | null;
+  puntaje: number;
+  reglas_aplicadas: string[];
+  excluida: boolean;
+  rank: number;
+  priorizada: boolean;
+}
+
+export interface Simulacion {
+  run_id: number;
+  cutoff_at: string;
+  total: number;
+  priorizadas: number;
+  /** client_code que pasan a priorizarse / dejan de priorizarse frente a la política activa. */
+  entran: string[];
+  salen: string[];
+  items: AlertaServidor[];
+}
+
+/** Ranking de la corrida con estas reglas, sin guardar nada. Lo puede pedir cualquier rol. */
+export const simulatePolicy = (body: {
+  run_id?: number;
+  prioritization_ratio?: number;
+  rules: Regla[];
+}) => post<Simulacion>("/alertas/simular", body);
+
+// --- Ficha del contrato -----------------------------------------------------------------------
+
+export type EstadoSoporte = "solicitado" | "en_atencion" | "resuelto" | "descartado";
+
+export const ESTADO_SOPORTE_LABEL: Record<EstadoSoporte, string> = {
+  solicitado: "Solicitado",
+  en_atencion: "En atención",
+  resuelto: "Resuelto",
+  descartado: "Descartado",
+};
+
+export const ESTADO_ACUERDO_LABEL: Record<EstadoAcuerdo, string> = {
+  pendiente: "Pendiente",
+  cumplido: "Cumplido",
+  incumplido: "Incumplido",
+  cancelado: "Cancelado",
+};
+
+export interface SoporteServidor {
+  id: number;
+  descripcion: string;
+  estado: EstadoSoporte;
+  creado_en: string;
+  resuelto_en: string | null;
+}
+
+export interface AcuerdoServidor {
+  id: number;
+  tipo: TipoAcuerdo;
+  monto: string | number | null;
+  fecha_compromiso: string | null;
+  fecha_seguimiento: string;
+  estado: EstadoAcuerdo;
+  detalle: string | null;
+}
+
+export interface GestionFicha {
+  id: number;
+  client_code: string;
+  canal: Canal;
+  resultado: ResultadoGestion;
+  comentario: string | null;
+  creado_en: string;
+  acuerdo: AcuerdoServidor | null;
+  soporte: SoporteServidor | null;
+  gestor: string;
+}
+
+export interface Cuota {
+  installment_number: number;
+  due_date: string;
+  payment_count: number;
+  first_payment_date: string | null;
+  completed_date: string | null;
+  delay_days: number | null;
+  payment_comment: string | null;
+}
+
+export interface IndicadoresGps {
+  dias_con_datos: number;
+  km_por_dia: number | null;
+  km_por_dia_ultimos_7: number | null;
+  km_por_dia_previos_21: number | null;
+  minutos_manejo_por_dia: number | null;
+  cobertura_promedio: number | null;
+  dias_casi_sin_senal: number;
+  eventos_manipulacion: number;
+  eventos_fuera_de_linea: number;
+  eventos_exceso_velocidad: number;
+}
+
+export interface Ficha {
+  contrato: { client_code: string; vehicle_code: string };
+  corrida: { run_id: number; cutoff_at: string; total: number; priorizadas: number };
+  alerta: AlertaServidor | null;
+  /** Cortes anteriores, del más reciente al más antiguo. */
+  historial: Omit<AlertaServidor, "puntaje" | "reglas_aplicadas" | "excluida" | "rank" | "priorizada">[];
+  cuotas: Cuota[];
+  gestiones: GestionFicha[];
+  gps: IndicadoresGps;
+  serie_gps: { fecha: string; km: number | null; cobertura: number | null }[];
+}
+
+export const getFicha = (clientCode: string, runId?: number) =>
+  request<Ficha>(`/contratos/${encodeURIComponent(clientCode)}${runQuery(runId)}`);
+
+/** Un solo contrato en el formato del panel: para refrescarlo tras un cambio sin recargar la corrida. */
+export const getContractAlert = (clientCode: string, runId?: number) =>
+  request<ContractAlert>(`${contractPath(clientCode)}${runQuery(runId)}`);
+
+/** El analista solo edita los soportes de sus gestiones (403). */
+export const updateSoporte = (id: number, estado: EstadoSoporte) =>
+  request<SoporteServidor & { client_code: string }>(`/soportes/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ estado }),
+  });
+
+// --- Roles ------------------------------------------------------------------------------------
+
+export type Rol = "admin" | "supervisor" | "analista";
+
+export const ROL_LABEL: Record<Rol, string> = {
+  admin: "Administrador",
+  supervisor: "Supervisor",
+  analista: "Analista",
+};
+
+/** Lo que cada rol puede hacer. Refleja deps.py del backend (Admin, Supervisor, UsuarioActual):
+ *  la web solo oculta lo que el servidor de todos modos rechazaría con 403. */
+export const PERMISOS = {
+  /** Ver alertas, ficha, mapa; aprobar mensajes y registrar gestiones. */
+  operar: ["admin", "supervisor", "analista"],
+  /** Guardar una nueva versión de las Reglas Lego (POST /politicas/{nombre}). */
+  editarPoliticas: ["admin", "supervisor"],
+  /** /usuarios/*: crear, cambiar rol, desactivar, restablecer, cerrar sesiones. */
+  gestionarUsuarios: ["admin"],
+} as const satisfies Record<string, readonly Rol[]>;
+
+export type Permiso = keyof typeof PERMISOS;
+
+export function puede(user: Pick<Usuario, "rol"> | null | undefined, permiso: Permiso): boolean {
+  return Boolean(user && (PERMISOS[permiso] as readonly string[]).includes(user.rol));
+}
+
+// --- Usuarios (solo admin) --------------------------------------------------------------------
+
+export type EstadoUsuario = "activo" | "pendiente" | "bloqueado" | "desactivado";
+
+export interface UsuarioAdmin {
+  id: number;
+  email: string;
+  nombre: string;
+  rol: Rol;
+  estado: EstadoUsuario;
+  ultimo_login: string | null;
+  creado_en: string;
+  en_linea: boolean;
+  ultima_actividad: string | null;
+  ultima_ip: string | null;
+  invitacion_vence: string | null;
+}
+
+export interface Acceso {
+  creado_en: string;
+  resultado: "exitoso" | "activacion" | "clave_incorrecta" | "bloqueado" | "inactivo";
+  ip: string | null;
+  user_agent: string | null;
+}
+
+/** El token se muestra UNA sola vez; el enlace es <web>/activar#<token>. */
+export interface InvitacionEmitida {
+  token: string;
+  tipo: "activacion" | "restablecer";
+  expira_en: string;
+}
+
+export interface InvitacionInfo {
+  email: string;
+  nombre: string;
+  tipo: "activacion" | "restablecer";
+  expira_en: string;
+}
+
+const userPath = (id: number) => `/usuarios/${encodeURIComponent(id)}`;
+
+export const listUsers = () => request<UsuarioAdmin[]>("/usuarios");
+
+export const createUser = (body: { email: string; nombre: string; rol: Rol }) =>
+  post<{ usuario: UsuarioAdmin; invitacion: InvitacionEmitida }>("/usuarios", body);
+
+export const updateUser = (id: number, body: { nombre?: string; rol?: Rol; activo?: boolean }) =>
+  request<UsuarioAdmin>(userPath(id), { method: "PATCH", body: JSON.stringify(body) });
+
+export const resetUser = (id: number) => post<InvitacionEmitida>(`${userPath(id)}/restablecer`);
+
+export const closeUserSessions = (id: number) => post<void>(`${userPath(id)}/cerrar-sesiones`);
+
+export const unlockUser = (id: number) => post<UsuarioAdmin>(`${userPath(id)}/desbloquear`);
+
+export const getUserAccess = (id: number, limite = 20) =>
+  request<Acceso[]>(`${userPath(id)}/accesos?limite=${limite}`);
+
+/** Enlace que el admin comparte con la persona. El token va en el fragmento (#): no viaja al servidor. */
+export const invitationLink = (token: string) =>
+  `${typeof window === "undefined" ? "" : window.location.origin}/activar#${token}`;
+
+// --- Activación de cuenta (sin sesión) --------------------------------------------------------
+
+/** Valida el enlace antes de pedir la clave. 404 si venció o ya se usó. */
+export async function getInvitation(token: string): Promise<InvitacionInfo> {
+  if (!API_ENABLED) throw new ApiError(0, "La API no está configurada (NEXT_PUBLIC_API_URL vacía).");
+  const res = await rawFetch("/auth/invitacion", { method: "POST", body: JSON.stringify({ token }) }, null);
+  if (!res.ok) throw await errorFrom(res);
+  return (await res.json()) as InvitacionInfo;
+}
+
+/** Elige la clave con el enlace (un solo uso). Deja la sesión iniciada en esta pestaña. */
+export async function activateAccount(token: string, password: string): Promise<Usuario> {
+  if (!API_ENABLED) throw new ApiError(0, "La API no está configurada (NEXT_PUBLIC_API_URL vacía).");
+  const res = await rawFetch("/auth/activar", { method: "POST", body: JSON.stringify({ token, password }) }, null);
+  if (!res.ok) throw await errorFrom(res);
+  const data = (await res.json()) as TokenOut;
+  setToken(data.access_token);
+  return data.usuario;
+}
+
+/** Mínimo que exige el backend (core/security.py → LARGO_MINIMO_PASSWORD). */
+export const MIN_PASSWORD = 10;
 
 // --- Utilidades -------------------------------------------------------------------------------
 

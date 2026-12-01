@@ -1,114 +1,109 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  WEEKS,
-  mockContracts,
-  mockZoneMap,
-  type Agreement,
-  type ContractAlert,
-  type TechSupport,
-  type WeekId,
-  type WeekOption,
-} from "@/data/mockContracts";
+import type { Agreement, ContractAlert, TechSupport, WeekId, WeekOption } from "@/data/mockContracts";
 import * as api from "@/lib/api";
 import { ApiError, type MapaZonas, type Usuario } from "@/lib/api";
 import { portfolioWeeks } from "@/lib/risk";
-import type { DataMode } from "./ApiConnection";
 
-/** Opción del selector de corte. En vivo, cada corte es una corrida (`runId`) de GET /cortes. */
+/** Opción del selector de corte: cada corte es una corrida (`runId`) de GET /cortes. */
 export interface CutOption extends WeekOption {
   runId?: number;
 }
 
-const DEMO_CUTS: CutOption[] = WEEKS.slice(-3).reverse();
-const DEMO_LATEST = WEEKS[WEEKS.length - 1].id;
+/**
+ * En qué punto está el panel. Nunca se muestran datos inventados: si algo no cargó, la vista lo
+ * dice y ofrece cómo seguir.
+ *   anon     → sin sesión: pantalla de acceso.
+ *   loading  → con sesión, pidiendo cortes o la corrida.
+ *   no-cut   → con sesión, pero el servidor todavía no publica ninguna corrida del modelo.
+ *   error    → con sesión, la API no respondió (caída, red, 5xx) y no hay datos que mostrar.
+ *   ready    → corrida cargada.
+ */
+export type DataStatus = "anon" | "loading" | "no-cut" | "error" | "ready";
+
+const NO_CUT: CutOption = { id: "", label: "—", date: "—" };
 
 const describe = (e: unknown) => (e instanceof Error && e.message ? e.message : "Error inesperado de la API.");
 
-/**
- * Fuente de datos del panel. Arranca siempre en demo (mockContracts.ts); pasa a "live" solo cuando
- * hay sesión y la API devolvió los contratos. Si la API falla, el panel sigue con lo último que tenía.
- */
 export function useDashboardData() {
-  const [mode, setMode] = useState<DataMode>("demo");
   const [user, setUser] = useState<Usuario | null>(null);
-  const [cuts, setCuts] = useState<CutOption[]>(DEMO_CUTS);
-  const [cutId, setCutId] = useState<string>(DEMO_LATEST);
-  const [contracts, setContracts] = useState<ContractAlert[]>(mockContracts);
-  const [zones, setZones] = useState<MapaZonas>(mockZoneMap);
+  const [status, setStatus] = useState<DataStatus>("anon");
+  const [cuts, setCuts] = useState<CutOption[]>([]);
+  const [cutId, setCutId] = useState<string>("");
+  const [contracts, setContracts] = useState<ContractAlert[]>([]);
+  const [zones, setZones] = useState<MapaZonas | null>(null);
+  /** Petición en curso (también al cambiar de corte con datos ya cargados). */
   const [loading, setLoading] = useState(false);
+  /** Motivo del último fallo, para el aviso de la vista. */
   const [error, setError] = useState("");
-  /** Sesión válida, pero el servidor aún no publica cortes: el panel sigue con la demo. */
-  const [awaitingCut, setAwaitingCut] = useState(false);
   /** Retomando una sesión guardada en la pestaña (al montar). */
   const [restoring, setRestoring] = useState(false);
   const request = useRef(0);
+  const hasData = useRef(false);
 
-  const resetToDemo = useCallback((message = "") => {
+  const signOut = useCallback((message = "") => {
     request.current++;
-    setMode("demo");
-    setAwaitingCut(false);
+    hasData.current = false;
     setUser(null);
-    setCuts(DEMO_CUTS);
-    setCutId(DEMO_LATEST);
-    setContracts(mockContracts);
-    setZones(mockZoneMap);
+    setStatus("anon");
+    setCuts([]);
+    setCutId("");
+    setContracts([]);
+    setZones(null);
     setLoading(false);
     setError(message);
   }, []);
 
-  /** Un 401 que ni el refresh pudo salvar: la sesión terminó, volvemos a la demo. */
-  const handleFailure = useCallback(
-    (e: unknown) => {
-      if (e instanceof ApiError && e.status === 401) {
-        resetToDemo("Tu sesión terminó. Vuelve a conectar la API.");
-        return true;
-      }
-      setError(describe(e));
-      return false;
-    },
-    [resetToDemo],
-  );
+  /** Un fallo de la API. El 401 lo resuelve el evento de sesión vencida (más abajo). */
+  const fail = useCallback((e: unknown) => {
+    if (e instanceof ApiError && e.status === 401) return;
+    setError(describe(e));
+    // Con datos ya cargados se siguen mostrando (el aviso va en la barra); sin datos, la vista
+    // muestra el esqueleto con el motivo.
+    if (!hasData.current) setStatus("error");
+  }, []);
 
   const loadRun = useCallback(
-    async (runId: number, nextUser?: Usuario) => {
+    async (runId: number) => {
       const id = ++request.current;
       setLoading(true);
       setError("");
       try {
         const [alerts, zoneMap] = await Promise.all([
           api.getContractAlerts(runId),
-          // El mapa es secundario: si falla, el panel sigue con los contratos.
+          // El mapa es secundario: si falla, el panel sigue con los contratos y el mapa avisa.
           api.getZonas(runId).catch(() => null),
         ]);
         if (id !== request.current) return;
+        hasData.current = true;
         setContracts(alerts);
-        setZones(zoneMap ?? { ...mockZoneMap, run_id: runId, zonas: [], otras_zonas: { contratos: 0, priorizadas: 0 } });
-        setMode("live");
-        setAwaitingCut(false);
-        if (nextUser) setUser(nextUser);
-        if (!zoneMap) setError("No se pudo cargar el mapa por zonas.");
+        setZones(zoneMap);
+        setStatus("ready");
       } catch (e) {
-        if (id === request.current) handleFailure(e);
+        if (id === request.current) fail(e);
       } finally {
         if (id === request.current) setLoading(false);
       }
     },
-    [handleFailure],
+    [fail],
   );
 
   /** Con sesión iniciada: trae los cortes y carga el más reciente. */
   const goLive = useCallback(
     async (nextUser: Usuario) => {
+      setUser(nextUser);
+      if (!hasData.current) setStatus("loading");
       setLoading(true);
       setError("");
       try {
         const cortes = await api.getCortes();
         if (cortes.length === 0) {
-          // Sesión válida sin corridas publicadas: entra al panel con la demo mientras tanto.
-          setUser(nextUser);
-          setAwaitingCut(true);
+          hasData.current = false;
+          setCuts([]);
+          setContracts([]);
+          setZones(null);
+          setStatus("no-cut");
           setLoading(false);
           return;
         }
@@ -120,13 +115,13 @@ export function useDashboardData() {
         }));
         setCuts(options);
         setCutId(options[0].id);
-        await loadRun(options[0].runId!, nextUser);
+        await loadRun(options[0].runId!);
       } catch (e) {
         setLoading(false);
-        handleFailure(e);
+        fail(e);
       }
     },
-    [loadRun, handleFailure],
+    [loadRun, fail],
   );
 
   // Al montar: si la pestaña ya tenía sesión, la retomamos. Sin token, ni se toca la red.
@@ -138,6 +133,8 @@ export function useDashboardData() {
       try {
         const restored = await api.restoreSession();
         if (!cancelled && restored) await goLive(restored);
+      } catch (e) {
+        if (!cancelled) setError(`No se pudo recuperar tu sesión: ${describe(e)}`);
       } finally {
         if (!cancelled) setRestoring(false);
       }
@@ -147,9 +144,49 @@ export function useDashboardData() {
     };
   }, [goLive]);
 
+  // Cualquier petición que termine en 401 sin poder renovar avisa por este evento: volvemos al
+  // acceso con un mensaje claro, en vez de seguir mostrando "Conectado" con una sesión muerta.
+  useEffect(() => {
+    const onExpired = () => signOut("Tu sesión expiró. Inicia sesión de nuevo para seguir.");
+    window.addEventListener(api.SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(api.SESSION_EXPIRED_EVENT, onExpired);
+  }, [signOut]);
+
+  // Con sesión: comprobarla al volver a la pestaña y cada 4 min mientras está visible. /auth/me
+  // renueva el access token si venció y marca actividad (el "en línea" del panel de usuarios).
+  const signedIn = user !== null;
+  useEffect(() => {
+    if (!signedIn) return;
+    let last = Date.now();
+    const check = () => {
+      // focus y visibilitychange llegan juntos al volver: una sola consulta cada 30 s como máximo.
+      if (document.visibilityState !== "visible" || Date.now() - last < 30_000) return;
+      last = Date.now();
+      void api.me().catch(() => undefined);
+    };
+    const timer = window.setInterval(check, 4 * 60_000);
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+    };
+  }, [signedIn]);
+
+  // Sin corrida publicada: se vuelve a preguntar cada 2 min, así el panel se llena solo cuando
+  // el equipo de modelo publique el primer corte.
+  useEffect(() => {
+    if (status !== "no-cut" || !user) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void goLive(user);
+    }, 2 * 60_000);
+    return () => window.clearInterval(timer);
+  }, [status, user, goLive]);
+
   const login = useCallback(
     async (email: string, password: string) => {
-      const u = await api.login(email, password); // los errores los muestra el modal
+      const u = await api.login(email, password); // los errores los muestra el formulario
       await goLive(u);
     },
     [goLive],
@@ -157,50 +194,38 @@ export function useDashboardData() {
 
   const logout = useCallback(async () => {
     await api.logout().catch(() => undefined);
-    resetToDemo();
-  }, [resetToDemo]);
+    signOut();
+  }, [signOut]);
 
   const selectCut = useCallback(
     (id: string) => {
       setCutId(id);
       const runId = cuts.find((c) => c.id === id)?.runId;
-      if (mode === "live" && runId !== undefined) void loadRun(runId);
+      if (runId !== undefined) void loadRun(runId);
     },
-    [cuts, mode, loadRun],
+    [cuts, loadRun],
   );
 
   const retry = useCallback(() => {
-    if (mode === "live") {
-      const runId = cuts.find((c) => c.id === cutId)?.runId;
-      if (runId !== undefined) void loadRun(runId);
-    } else if (user) {
-      void goLive(user);
-    } else {
-      setError("");
-    }
-  }, [mode, cuts, cutId, user, loadRun, goLive]);
+    const runId = cuts.find((c) => c.id === cutId)?.runId;
+    if (status === "ready" && runId !== undefined) void loadRun(runId);
+    else if (user) void goLive(user);
+  }, [status, cuts, cutId, user, loadRun, goLive]);
 
-  const live = mode === "live";
-  const cut = cuts.find((c) => c.id === cutId) ?? cuts[0];
-  const runId = live ? cut.runId : undefined;
-  // En vivo el motor corre sobre la última semana del historial que devolvió la corrida.
-  const engineCut: WeekId = live ? (portfolioWeeks(contracts).at(-1) ?? cut.label) : cut.id;
+  const ready = status === "ready";
+  const cut = cuts.find((c) => c.id === cutId) ?? cuts[0] ?? NO_CUT;
+  const runId = ready ? cut.runId : undefined;
+  // El motor corre sobre la última semana del historial que devolvió la corrida.
+  const engineCut: WeekId = portfolioWeeks(contracts).at(-1) ?? cut.label;
 
   const patch = (id: string, next: Partial<ContractAlert>) =>
     setContracts((prev) => prev.map((c) => (c.contractId === id ? { ...c, ...next } : c)));
   const replace = (next: ContractAlert) =>
     setContracts((prev) => prev.map((c) => (c.contractId === next.contractId ? next : c)));
 
-  /** Acciones de la ficha: en vivo van a la API y reemplazan el contrato con lo que devuelve. */
+  /** Acciones de la ficha: van a la API y reemplazan el contrato con lo que devuelve. */
   const actions = {
     async approve(contract: ContractAlert, draft: string) {
-      if (!live) {
-        patch(contract.contractId, {
-          whatsappDraft: draft,
-          workflowStatus: contract.workflowStatus === "PENDIENTE" ? "MENSAJE_APROBADO" : contract.workflowStatus,
-        });
-        return;
-      }
       try {
         const res = await api.approveMessage(contract.contractId, draft, runId);
         replace(res.contract);
@@ -210,48 +235,46 @@ export function useDashboardData() {
           patch(contract.contractId, { whatsappDraft: draft });
           return;
         }
-        if (e instanceof ApiError && e.status === 401) handleFailure(e);
         throw e;
       }
     },
     async agreement(contract: ContractAlert, agreement: Agreement) {
-      if (!live) return patch(contract.contractId, { agreement, workflowStatus: "ACUERDO" });
-      try {
-        replace(await api.registerAgreement(contract.contractId, agreement, runId));
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 401) handleFailure(e);
-        throw e;
-      }
+      replace(await api.registerAgreement(contract.contractId, agreement, runId));
     },
     async techSupport(contract: ContractAlert, support: TechSupport) {
       if (!support.driverConfirmed) throw new Error("Confirma la avería con el conductor antes de derivar al taller.");
-      if (!live) return patch(contract.contractId, { techSupport: support, workflowStatus: "SOPORTE_TECNICO" });
+      replace(await api.registerTechSupport(contract.contractId, support, runId));
+    },
+    /**
+     * Tras cerrar un soporte o un acuerdo desde el expediente: trae el contrato otra vez
+     * (GET /web/contract-alerts/{code}) para que el estado del flujo lo decida el servidor.
+     */
+    async closed(contract: ContractAlert) {
       try {
-        replace(await api.registerTechSupport(contract.contractId, support, runId));
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 401) handleFailure(e);
-        throw e;
+        replace(await api.getContractAlert(contract.contractId, runId));
+      } catch {
+        // El cierre ya quedó guardado; el estado se corrige en la próxima carga de la corrida.
       }
     },
   };
 
   return {
-    mode,
-    live,
+    status,
+    ready,
     user,
     cuts,
     cut,
     engineCut,
-    /** El diagnóstico del agente corresponde al corte más reciente (en vivo, al corte cargado). */
-    isLatestCut: live || cut.id === DEMO_LATEST,
-    diagnosisCut: live ? cut.label : DEMO_LATEST,
-    /** Cambia cuando cambia la fuente de datos (demo o corrida): para limpiar estado local. */
-    dataKey: live ? `run-${runId}` : "demo",
+    /** El diagnóstico del agente corresponde al corte cargado. */
+    isLatestCut: true,
+    diagnosisCut: cut.label,
+    /** Cambia con la corrida cargada: para limpiar estado local. */
+    dataKey: `run-${runId ?? "none"}`,
+    runId,
     contracts,
     zones,
     loading,
     restoring,
-    awaitingCut,
     error,
     login,
     logout,

@@ -27,11 +27,10 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
-      // Proxy general de la API (lib/api.ts lo usa en desarrollo y en localhost).
-      { source: "/api/pulso/:path*", destination: `${API_PROXY_TARGET}/:path*` },
-      // /auth/* va sin prefijo: la cookie httpOnly de refresh usa Path=/auth y el navegador
-      // solo la envía a rutas bajo /auth (refresh y logout). La app no tiene páginas en /auth.
-      { source: "/auth/:path*", destination: `${API_PROXY_TARGET}/auth/:path*` },
+      // Proxy de la API: el navegador solo habla con este origen y Next reenvía a la API. Es el
+      // mismo esquema del despliegue (apps/backend/README.md → rewrite /api/*): la cookie httpOnly
+      // de refresh usa COOKIE_PATH=/api/auth y viaja sola a /api/auth/refresh y /api/auth/logout.
+      { source: "/api/:path*", destination: `${API_PROXY_TARGET}/:path*` },
     ];
   },
 };

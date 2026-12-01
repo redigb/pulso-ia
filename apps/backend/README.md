@@ -63,10 +63,11 @@ Regla de dependencias: `router → servicio → repo`. Un módulo puede leer el 
 ## Endpoints
 
 Documentación interactiva en **`/docs`** (Swagger). Todo, salvo `/auth/login`, `/auth/refresh`,
-`/auth/invitacion`, `/auth/activar` y `/salud`, requiere `Authorization: Bearer <access_token>`.
+`/auth/invitacion`, `/auth/activar`, `/salud` y `/publico/resumen`, requiere `Authorization: Bearer <access_token>`.
 
 | Método | Ruta | Para qué | Rol |
 |--------|------|----------|-----|
+| GET | `/publico/resumen` | Cifras agregadas de la corrida vigente para la landing (contratos, priorizados, niveles de riesgo, señal, zonas). Sin códigos, placas ni coordenadas; cacheado 5 min | — |
 | POST | `/auth/login` | `{email, password}` → access token (15 min) + cookie de refresh | — |
 | POST | `/auth/refresh` | Nuevo access token con la cookie (rota el refresh) | — |
 | POST | `/auth/logout` | Cierra la sesión | — |

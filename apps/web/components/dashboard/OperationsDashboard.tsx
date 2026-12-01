@@ -9,21 +9,26 @@ import {
   DEFAULT_POLICY,
   computePolicyRanking,
   policiesEqual,
-  portfolioWeeks,
   type LegoPolicyConfig,
 } from "@/lib/risk";
+import { puede } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { AlertsList, type AlertFilter } from "./AlertsList";
 import { ApiConnectionBar } from "./ApiConnection";
 import { ConnectGate } from "./ConnectGate";
+import { ContractRecord } from "./ContractRecord";
+import { DataUnavailable } from "./DataUnavailable";
 import { AgentExplainer, ContractProfile, ManagerActions, MobilityFootprint } from "./ContractDetail";
 import { InvestigatorPanel } from "./InvestigatorPanel";
 import { KpiRow, type Period } from "./KpiRow";
 import { LegoRulesPanel } from "./LegoRulesPanel";
+import { PolicyPublishBar } from "./PolicyPublishBar";
 import { RISK_META, asProbability, evidenceOf, investigatorTitle, portfolioSeries, riskLevel } from "./presenters";
 import { PriorityTable } from "./PriorityTable";
 import { RiskDistribution } from "./RiskDistribution";
 import { MobileTabBar, SidebarNav, VIEW_LABEL, type DashboardView } from "./Sidebar";
+import { AgendaPanel } from "./AgendaPanel";
+import { UsersPanel } from "./UsersPanel";
 import { useDashboardData } from "./useDashboardData";
 import { ZoneMap } from "./ZoneMap";
 
@@ -34,23 +39,29 @@ const VIEW_INTRO: Record<DashboardView, string> = {
   mobility: "Huella semanal del vehículo: kilómetros, meta y cobertura GPS hasta el corte.",
   investigator: "Evidencia, explicación y siguiente acción del contrato. Todo pasa por revisión humana.",
   policy: "Ajusta las Reglas Lego y mira cómo cambian el ranking y la distribución al instante.",
-  config: "Corte temporal y política activa de esta sesión.",
+  agenda: "Acuerdos de pago por revisar y registro de cada contacto con el cliente.",
+  users: "Invita a tu equipo y define qué puede hacer cada persona. Los cambios aplican al instante.",
+  config: "Corte del modelo, política activa y sesión.",
 };
 
 export function OperationsDashboard() {
   const data = useDashboardData();
   const { contracts, engineCut: cut } = data;
-  // Aprobaciones de esta sesión, por fuente de datos (demo o corrida en vivo).
+  // Aprobaciones firmadas en esta sesión, por corrida.
   const [approved, setApproved] = useState<Set<string>>(() => new Set());
   const [policy, setPolicy] = useState<LegoPolicyConfig>(DEFAULT_POLICY);
   const [period, setPeriod] = useState<Period>("semana");
-  const [view, setView] = useState<DashboardView>("resumen");
+  const [requestedView, setView] = useState<DashboardView>("resumen");
+  // Si el rol no permite la vista (p. ej. se cerró la sesión del admin y entró un analista), volvemos al resumen.
+  const view: DashboardView =
+    (requestedView === "users" && !puede(data.user, "gestionarUsuarios")) ||
+    (requestedView === "agenda" && !puede(data.user, "operar"))
+      ? "resumen"
+      : requestedView;
   const [filter, setFilter] = useState<AlertFilter>("todos");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  /** El usuario pidió ver el panel con datos simulados sin conectar la API. */
-  const [preview, setPreview] = useState(false);
   const [focusTarget, setFocusTarget] = useState<{ el: "panel" | "profile"; tick: number } | null>(null);
 
   const panelRef = useRef<HTMLHeadingElement>(null);
@@ -58,8 +69,6 @@ export function OperationsDashboard() {
 
   const ranked = useMemo(() => computePolicyRanking(contracts, policy, cut), [contracts, policy, cut]);
   const series = useMemo(() => portfolioSeries(contracts, policy, cut), [contracts, policy, cut]);
-  const weeks = portfolioWeeks(contracts);
-  const historyRange = weeks.length ? `${weeks[0]}–${weeks[weeks.length - 1]}` : "sin semanas";
   const prioritized = ranked.filter((r) => r.inTop).length;
   const movedCount = ranked.filter((r) => r.rankDelta !== 0).length;
   const activeId = selectedId ?? ranked[0]?.contract.contractId ?? null;
@@ -68,7 +77,7 @@ export function OperationsDashboard() {
   const approvalKey = (id: string) => `${data.dataKey}:${id}`;
   const isApproved = (id: string) =>
     approved.has(approvalKey(id)) ||
-    (data.live && contracts.find((c) => c.contractId === id)?.workflowStatus === "MENSAJE_APROBADO");
+    contracts.find((c) => c.contractId === id)?.workflowStatus === "MENSAJE_APROBADO";
 
   // Foco y desplazamiento al panel pedido, después de que la vista se renderiza.
   useEffect(() => {
@@ -112,7 +121,7 @@ export function OperationsDashboard() {
   const subtitle = (
     <p className="tabular mt-1 flex items-center gap-2 text-[14px] text-ink-muted">
       <span className="size-2 rounded-full bg-brand-cyan" aria-hidden="true" />
-      {data.live ? "Datos en vivo" : "Datos simulados"} · corte {cutWeek.label} · {cutWeek.date}
+      Datos en vivo · corte {cutWeek.label} · {cutWeek.date} · {contracts.length} contratos
     </p>
   );
 
@@ -124,15 +133,37 @@ export function OperationsDashboard() {
     />
   );
 
+  /** Vistas que solo existen con una corrida del modelo cargada. */
+  const needsRun =
+    view === "resumen" || view === "risk" || view === "zones" || view === "mobility" || view === "investigator";
+  const unavailable =
+    data.status === "ready" ? null : (
+      <DataUnavailable
+        status={data.status === "anon" ? "loading" : data.status}
+        reason={data.error}
+        busy={data.loading}
+        onRetry={data.retry}
+        onAgenda={puede(data.user, "operar") ? () => navigate("agenda") : undefined}
+        shape={view === "risk" ? "table" : view === "zones" ? "map" : view === "resumen" ? "dashboard" : "detail"}
+      />
+    );
+
   let content: ReactNode;
-  if (!selected && view !== "zones" && view !== "config") {
+  if (unavailable && needsRun) {
+    content = (
+      <>
+        <ViewHeader title={view === "resumen" ? "Resumen semanal" : VIEW_LABEL[view]} subtitle={<Intro view={view} />} />
+        {unavailable}
+      </>
+    );
+  } else if (!selected && needsRun) {
     content = (
       <>
         <ViewHeader title={VIEW_LABEL[view]} subtitle={subtitle} />
         <section className="rounded-[12px] border border-line bg-white px-6 py-12 text-center">
           <p className="text-[17px] font-semibold text-ink">Este corte no tiene contratos evaluados</p>
           <p className="mx-auto mt-1 max-w-[52ch] text-[14px] text-ink-muted">
-            La corrida todavía no tiene predicciones publicadas. Elige otro corte en Configuración.
+            La corrida no trae predicciones para ningún contrato. Elige otro corte en Configuración.
           </p>
           <button
             type="button"
@@ -215,7 +246,17 @@ export function OperationsDashboard() {
       content = (
         <>
           <ViewHeader title={VIEW_LABEL.zones} subtitle={<Intro view="zones" />} />
-          <ZoneMap map={data.zones} loading={data.loading} />
+          {data.zones ? (
+            <ZoneMap map={data.zones} loading={data.loading} />
+          ) : (
+            <DataUnavailable
+              status="error"
+              reason="El mapa por zonas no respondió para este corte."
+              busy={data.loading}
+              onRetry={data.retry}
+              shape="map"
+            />
+          )}
         </>
       );
       break;
@@ -252,12 +293,19 @@ export function OperationsDashboard() {
               />
             </div>
             <ManagerActions
-              key={`${selected.contract.contractId}-actions`}
+              // Al cerrar un soporte o un acuerdo desde el expediente, el formulario vuelve a quedar libre.
+              key={`${selected.contract.contractId}-actions-${Boolean(selected.contract.agreement)}-${Boolean(selected.contract.techSupport)}`}
               item={selected}
               onAgreement={(agreement: Agreement) => data.actions.agreement(selected.contract, agreement)}
               onTechSupport={(techSupport: TechSupport) => data.actions.techSupport(selected.contract, techSupport)}
             />
           </div>
+          <ContractRecord
+            key={`${data.dataKey}:${selected.contract.contractId}`}
+            contract={selected.contract}
+            runId={data.runId}
+            onClosed={() => data.actions.closed(selected.contract)}
+          />
         </>
       );
       break;
@@ -265,7 +313,19 @@ export function OperationsDashboard() {
     case "policy":
       content = (
         <>
-          <ViewHeader title={VIEW_LABEL.policy} subtitle={<Intro view="policy" />} />
+          <ViewHeader
+            title={VIEW_LABEL.policy}
+            subtitle={
+              <>
+                <Intro view="policy" />
+                {data.user && !puede(data.user, "editarPoliticas") && (
+                  <p className="mt-1 text-[13px] font-medium text-warn">
+                    Tu rol puede simular reglas, pero solo un supervisor o administrador puede publicarlas.
+                  </p>
+                )}
+              </>
+            }
+          />
           <LegoRulesPanel
             id="reglas-lego"
             policy={policy}
@@ -273,19 +333,43 @@ export function OperationsDashboard() {
             movedCount={movedCount}
             onChange={setPolicy}
           />
-          <KpiRow ranked={ranked} series={series} topPct={policy.capacidadTopPct} period={period} />
-          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]">
-            <PriorityTable
-              ranked={ranked}
-              policy={policy}
-              selectedId={selected.contract.contractId}
-              limit={Math.max(5, prioritized)}
-              title="Ranking con la política activa"
-              onSelect={(id) => openContract(id, "investigator")}
-              onSeeAll={() => navigate("risk")}
-            />
-            <RiskDistribution ranked={ranked} />
-          </div>
+          <PolicyPublishBar user={data.user} policy={policy} onLoad={setPolicy} runId={data.runId} />
+          {unavailable ??
+            (selected && (
+              <>
+                <KpiRow ranked={ranked} series={series} topPct={policy.capacidadTopPct} period={period} />
+                <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]">
+                  <PriorityTable
+                    ranked={ranked}
+                    policy={policy}
+                    selectedId={selected.contract.contractId}
+                    limit={Math.max(5, prioritized)}
+                    title="Ranking con la política activa"
+                    onSelect={(id) => openContract(id, "investigator")}
+                    onSeeAll={() => navigate("risk")}
+                  />
+                  <RiskDistribution ranked={ranked} />
+                </div>
+              </>
+            ))}
+        </>
+      );
+      break;
+
+    case "agenda":
+      content = (
+        <>
+          <ViewHeader title={VIEW_LABEL.agenda} subtitle={<Intro view="agenda" />} />
+          {data.user && <AgendaPanel me={data.user} />}
+        </>
+      );
+      break;
+
+    case "users":
+      content = (
+        <>
+          <ViewHeader title={VIEW_LABEL.users} subtitle={<Intro view="users" />} />
+          {data.user && <UsersPanel me={data.user} />}
         </>
       );
       break;
@@ -303,10 +387,11 @@ export function OperationsDashboard() {
                   <span className="sr-only">Semana de corte</span>
                   <select
                     value={cutWeek.id}
-                    disabled={data.loading}
+                    disabled={data.loading || data.cuts.length === 0}
                     onChange={(e) => data.selectCut(e.target.value)}
                     className="tabular min-h-[44px] w-full appearance-none rounded-[8px] border border-line bg-white pr-9 pl-3 sm:w-auto text-[14px] text-ink hover:border-line-strong focus-visible:border-brand-blue"
                   >
+                    {data.cuts.length === 0 && <option value="">Sin cortes publicados</option>}
                     {data.cuts.map((w) => (
                       <option key={w.id} value={w.id}>
                         {w.label} · {w.date}
@@ -342,11 +427,13 @@ export function OperationsDashboard() {
             <SettingRow
               title="Fuente de datos"
               hint={
-                data.live
-                  ? `API en vivo · ${contracts.length} contratos en la corrida ${cutWeek.label}.${
-                      data.user ? ` Sesión de ${data.user.nombre}.` : ""
-                    }`
-                  : `${contracts.length} contratos simulados, historial ${historyRange}. Sin datos personales reales.`
+                data.ready
+                  ? `${contracts.length} contratos en la corrida ${cutWeek.label}. Sesión de ${data.user?.nombre ?? "—"}.`
+                  : data.status === "no-cut"
+                    ? "Conectado al servidor. Aún no hay corridas del modelo publicadas."
+                    : data.status === "error"
+                      ? `El servidor no respondió: ${data.error || "motivo desconocido"}.`
+                      : "Cargando datos del servidor…"
               }
             />
             <SettingRow
@@ -359,19 +446,9 @@ export function OperationsDashboard() {
       break;
   }
 
-  // Sin sesión con la API ni vista previa pedida: pantalla de acceso en lugar de la demo.
-  if (!data.live && !data.awaitingCut && !preview) {
-    return (
-      <ConnectGate
-        busy={data.restoring || data.loading}
-        error={data.error}
-        onLogin={data.login}
-        onPreview={() => {
-          setPreview(true);
-          window.scrollTo({ top: 0 });
-        }}
-      />
-    );
+  // Sin sesión: pantalla de acceso. El panel nunca se muestra con datos inventados.
+  if (data.status === "anon" || !data.user) {
+    return <ConnectGate busy={data.restoring || data.loading} error={data.error} onLogin={data.login} />;
   }
 
   return (
@@ -398,12 +475,11 @@ export function OperationsDashboard() {
 
       <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-10">
         <ApiConnectionBar
-          mode={data.mode}
+          status={data.status}
           user={data.user}
           loading={data.loading}
           error={data.error}
-          waiting={data.awaitingCut}
-          onLogin={data.login}
+          cutLabel={data.ready ? `${cutWeek.label} · ${cutWeek.date}` : undefined}
           onLogout={() => void data.logout()}
           onRetry={data.retry}
         />
@@ -443,7 +519,7 @@ function PeriodSelector({ value, onChange }: { value: Period; onChange: (p: Peri
   const options: { id: Period; label: string; disabled?: boolean; title?: string }[] = [
     { id: "semana", label: "Semana", title: "Compara con la semana anterior" },
     { id: "mes", label: "Mes", title: "Compara con 4 semanas atrás" },
-    { id: "trimestre", label: "Trimestre", disabled: true, title: "Requiere 13 semanas de historial; la demo tiene 6" },
+    { id: "trimestre", label: "Trimestre", disabled: true, title: "Requiere 13 semanas de historial" },
   ];
   return (
     <div role="group" aria-label="Periodo de comparación" className="flex rounded-[8px] border border-line bg-white p-1">

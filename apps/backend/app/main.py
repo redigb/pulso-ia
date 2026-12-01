@@ -5,6 +5,7 @@
     gestiones  → contacto, acuerdo + seguimiento (Sarai), soporte técnico (Yhoy)
     politicas  → reglas Lego para ajustar la priorización (Y4)
     usuarios   → administración de cuentas por invitación (solo admin)
+    publico    → cifras agregadas sin login para la landing (sin datos de clientes)
     web        → adaptador del panel: ContractAlert[] en camelCase, firma de mensajes, acuerdo y soporte
 """
 
@@ -23,6 +24,7 @@ from app.modulos.alertas.router import router as alertas_router
 from app.modulos.auth.router import router as auth_router
 from app.modulos.gestiones.router import router as gestiones_router
 from app.modulos.politicas.router import router as politicas_router
+from app.modulos.publico.router import router as publico_router
 from app.modulos.usuarios.router import router as usuarios_router
 from app.modulos.web.router import router as web_router
 
@@ -101,6 +103,7 @@ app.include_router(gestiones_router)
 app.include_router(politicas_router)
 app.include_router(usuarios_router)
 app.include_router(web_router)
+app.include_router(publico_router)
 
 
 @app.get("/salud", tags=["salud"])

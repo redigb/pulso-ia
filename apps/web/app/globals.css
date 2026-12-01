@@ -1613,3 +1613,25 @@
     transform: none;
   }
 }
+
+/* Pantalla de acceso del panel: entrada escalonada de las 4 tarjetas, una sola vez. */
+@keyframes gate-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.gate-card {
+  animation: gate-card-in 360ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gate-card {
+    animation-name: gate-card-fade;
+    animation-duration: 200ms;
+  }
+  @keyframes gate-card-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

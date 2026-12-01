@@ -15,6 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AlertsList, type AlertFilter } from "./AlertsList";
 import { ApiConnectionBar } from "./ApiConnection";
+import { ConnectGate } from "./ConnectGate";
 import { AgentExplainer, ContractProfile, ManagerActions, MobilityFootprint } from "./ContractDetail";
 import { InvestigatorPanel } from "./InvestigatorPanel";
 import { KpiRow, type Period } from "./KpiRow";
@@ -48,6 +49,8 @@ export function OperationsDashboard() {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  /** El usuario pidió ver el panel con datos simulados sin conectar la API. */
+  const [preview, setPreview] = useState(false);
   const [focusTarget, setFocusTarget] = useState<{ el: "panel" | "profile"; tick: number } | null>(null);
 
   const panelRef = useRef<HTMLHeadingElement>(null);
@@ -296,13 +299,13 @@ export function OperationsDashboard() {
               title="Semana de corte"
               hint="El motor solo usa datos iguales o anteriores a esta semana."
               control={
-                <label className="relative">
+                <label className="relative block w-full sm:w-auto">
                   <span className="sr-only">Semana de corte</span>
                   <select
                     value={cutWeek.id}
                     disabled={data.loading}
                     onChange={(e) => data.selectCut(e.target.value)}
-                    className="tabular min-h-[44px] appearance-none rounded-[8px] border border-line bg-white pr-9 pl-3 text-[14px] text-ink hover:border-line-strong focus-visible:border-brand-blue"
+                    className="tabular min-h-[44px] w-full appearance-none rounded-[8px] border border-line bg-white pr-9 pl-3 sm:w-auto text-[14px] text-ink hover:border-line-strong focus-visible:border-brand-blue"
                   >
                     {data.cuts.map((w) => (
                       <option key={w.id} value={w.id}>
@@ -354,6 +357,21 @@ export function OperationsDashboard() {
         </>
       );
       break;
+  }
+
+  // Sin sesión con la API ni vista previa pedida: pantalla de acceso en lugar de la demo.
+  if (!data.live && !preview) {
+    return (
+      <ConnectGate
+        busy={data.restoring || data.loading}
+        error={data.error}
+        onLogin={data.login}
+        onPreview={() => {
+          setPreview(true);
+          window.scrollTo({ top: 0 });
+        }}
+      />
+    );
   }
 
   return (

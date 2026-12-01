@@ -51,7 +51,7 @@ export function ZoneMap({ map, loading }: { map: MapaZonas; loading?: boolean })
       <section
         aria-labelledby="mapa-zonas-title"
         aria-busy={loading || undefined}
-        className="rounded-[12px] border border-line bg-white p-5"
+        className="min-w-0 rounded-[12px] border border-line bg-white p-5"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="mapa-zonas-title" className="text-[17px] font-semibold text-ink">
@@ -129,7 +129,7 @@ export function ZoneMap({ map, loading }: { map: MapaZonas; loading?: boolean })
         </ul>
       </section>
 
-      <section aria-labelledby="zonas-tabla-title" className="rounded-[12px] border border-line bg-white p-5">
+      <section aria-labelledby="zonas-tabla-title" className="min-w-0 rounded-[12px] border border-line bg-white p-5">
         <h2 id="zonas-tabla-title" className="text-[17px] font-semibold text-ink">
           Detalle por zona
         </h2>
@@ -154,8 +154,8 @@ export function ZoneMap({ map, loading }: { map: MapaZonas; loading?: boolean })
                   className={cn("border-b border-line", activeId === z.zona_id && "bg-surface")}
                 >
                   <th scope="row" className="py-2 pr-3 text-left font-medium text-ink">
-                    <span className="flex items-center gap-2">
-                      <span className={cn("size-2 rounded-full", RISK_META[zoneLevel(z)].dot)} aria-hidden="true" />
+                    <span className="flex items-center gap-2 whitespace-nowrap">
+                      <span className={cn("size-2 shrink-0 rounded-full", RISK_META[zoneLevel(z)].dot)} aria-hidden="true" />
                       {z.centro_lat.toFixed(2)}, {z.centro_lng.toFixed(2)}
                     </span>
                   </th>

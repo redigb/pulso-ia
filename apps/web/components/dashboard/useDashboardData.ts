@@ -39,6 +39,8 @@ export function useDashboardData() {
   const [zones, setZones] = useState<MapaZonas>(mockZoneMap);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  /** Retomando una sesión guardada en la pestaña (al montar). */
+  const [restoring, setRestoring] = useState(false);
   const request = useRef(0);
 
   const resetToDemo = useCallback((message = "") => {
@@ -126,8 +128,13 @@ export function useDashboardData() {
     if (!api.hasStoredSession()) return;
     let cancelled = false;
     void (async () => {
-      const restored = await api.restoreSession();
-      if (!cancelled && restored) await goLive(restored);
+      setRestoring(true);
+      try {
+        const restored = await api.restoreSession();
+        if (!cancelled && restored) await goLive(restored);
+      } finally {
+        if (!cancelled) setRestoring(false);
+      }
     })();
     return () => {
       cancelled = true;
@@ -237,6 +244,7 @@ export function useDashboardData() {
     contracts,
     zones,
     loading,
+    restoring,
     error,
     login,
     logout,

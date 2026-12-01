@@ -96,7 +96,7 @@ export function ApiConnectionBar({ mode, user, loading, error, onLogin, onLogout
 const inputCls =
   "mt-1.5 min-h-[44px] w-full rounded-[8px] border border-line bg-white px-3 text-[14px] text-ink focus-visible:border-brand-blue aria-[invalid=true]:border-danger";
 
-function LoginDialog({
+export function LoginDialog({
   open,
   onOpenChange,
   onLogin,

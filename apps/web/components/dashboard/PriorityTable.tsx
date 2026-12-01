@@ -41,7 +41,7 @@ export function PriorityTable({
         <h2 id="prioritarios-title" className="text-[17px] font-semibold text-ink">
           {title}
         </h2>
-        <p className="tabular text-[13px] text-ink-muted" aria-live="polite">
+        <p className="tabular shrink-0 text-[13px] whitespace-nowrap text-ink-muted" aria-live="polite">
           {open} {open === 1 ? "tarea abierta" : "tareas abiertas"}
         </p>
       </header>

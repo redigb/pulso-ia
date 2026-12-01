@@ -59,7 +59,7 @@ export const ContractProfile = forwardRef<HTMLHeadingElement, { item: RankedCont
               <StatusText status={c.workflowStatus} />
             </div>
           </div>
-          <div className="text-right">
+          <div className="sm:text-right">
             <p className="type-caption tracking-wide text-ink-muted uppercase">Riesgo estimado</p>
             <p className="tabular mt-1 text-[34px] leading-none font-bold text-ink">
               {asProbability(item.finalRiskScore)}

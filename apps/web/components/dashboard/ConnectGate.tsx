@@ -67,14 +67,13 @@ type GateProps = {
   busy: boolean;
   error: string;
   onLogin: (email: string, password: string) => Promise<void>;
-  onPreview: () => void;
 };
 
 /**
- * Pantalla de acceso del panel: se muestra mientras no hay sesión con la API y el usuario no pidió
- * la vista previa. Bloque protagonista con módulos recortados en las esquinas + las 4 vistas que se desbloquean.
+ * Pantalla de acceso del panel: se muestra mientras no hay sesión con la API.
+ * Cada persona entra con su propia cuenta y ve lo que su rol permite. Bloque protagonista con módulos recortados en las esquinas + las 4 vistas que se desbloquean.
  */
-export function ConnectGate({ busy, error, onLogin, onPreview }: GateProps) {
+export function ConnectGate({ busy, error, onLogin }: GateProps) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -136,7 +135,7 @@ export function ConnectGate({ busy, error, onLogin, onPreview }: GateProps) {
                 Panel Operativo de Cobranza Preventiva
               </h1>
               <p className="mt-4 max-w-[46ch] text-[16px] leading-relaxed text-white/70 sm:text-[17px]">
-                Conecta tu sesión institucional para cargar los cortes reales de movilidad GPS y pagos.
+                Inicia sesión con tu cuenta del equipo. Cada rol ve lo que le corresponde: analistas, supervisores y administración.
               </p>
 
               <div className="mt-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">
@@ -153,7 +152,7 @@ export function ConnectGate({ busy, error, onLogin, onPreview }: GateProps) {
                     </>
                   ) : (
                     <>
-                      Conectar API en vivo
+                      Iniciar sesión
                       <ArrowRight
                         className="size-5 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5"
                         aria-hidden="true"
@@ -161,19 +160,12 @@ export function ConnectGate({ busy, error, onLogin, onPreview }: GateProps) {
                     </>
                   )}
                 </button>
-                <button
-                  type="button"
-                  onClick={onPreview}
-                  className="rounded-[6px] text-[14px] text-white/60 underline decoration-white/25 underline-offset-4 transition-colors duration-150 hover:text-white hover:decoration-white/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-                >
-                  Ver vista previa con datos simulados
-                </button>
               </div>
 
               {(error || !API_ENABLED) && (
                 <p role="alert" className="mt-5 flex max-w-[52ch] items-start gap-2 text-[14px] text-[#FFD000]">
                   <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                  {error || "Falta configurar NEXT_PUBLIC_API_URL. Mientras tanto puedes revisar la vista previa."}
+                  {error || "El panel no tiene un servidor configurado (NEXT_PUBLIC_API_URL). Avisa al equipo técnico."}
                 </p>
               )}
             </div>
@@ -190,7 +182,7 @@ export function ConnectGate({ busy, error, onLogin, onPreview }: GateProps) {
         {/* 2 · Vistas que se desbloquean */}
         <section aria-labelledby="gate-modules-title" className="lg:pb-[60px]">
           <h2 id="gate-modules-title" className="sr-only">
-            Vistas que se desbloquean al conectar la API
+            Vistas que se desbloquean al iniciar sesión
           </h2>
           <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-start lg:gap-5">
             {MODULES.map((m, i) => (

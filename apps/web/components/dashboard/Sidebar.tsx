@@ -2,17 +2,20 @@
 
 import type { ComponentType, SVGProps } from "react";
 import Link from "next/link";
-import { Activity, FlaskConical, LayoutDashboard, Map as MapIcon, Radar, ScanSearch, Settings } from "lucide-react";
+import { Activity, CalendarCheck, FlaskConical, LayoutDashboard, Map as MapIcon, Radar, ScanSearch, Settings, Users } from "lucide-react";
 import { PulseLogo } from "@/components/brand/PulseLogo";
+import { ROL_LABEL, puede, type Permiso, type Rol } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-export type DashboardView = "resumen" | "risk" | "zones" | "mobility" | "investigator" | "policy" | "config";
+export type DashboardView = "resumen" | "risk" | "zones" | "mobility" | "investigator" | "policy" | "agenda" | "users" | "config";
 
 type NavItem = {
   id: DashboardView;
   label: string;
   short: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
+  /** Solo se muestra con sesión en vivo y si el rol tiene este permiso. */
+  permiso?: Permiso;
 };
 
 export const PORTFOLIO_NAV: NavItem[] = [
@@ -22,9 +25,17 @@ export const PORTFOLIO_NAV: NavItem[] = [
   { id: "mobility", label: "Mobility DNA", short: "Movilidad", icon: Activity },
   { id: "investigator", label: "AI Investigator", short: "Investigar", icon: ScanSearch },
   { id: "policy", label: "Policy Lab", short: "Políticas", icon: FlaskConical },
+  { id: "agenda", label: "Agenda de cobranza", short: "Agenda", icon: CalendarCheck, permiso: "operar" },
 ];
 
-export const SYSTEM_NAV: NavItem[] = [{ id: "config", label: "Configuración", short: "Ajustes", icon: Settings }];
+export const SYSTEM_NAV: NavItem[] = [
+  { id: "users", label: "Usuarios y roles", short: "Usuarios", icon: Users, permiso: "gestionarUsuarios" },
+  { id: "config", label: "Configuración", short: "Ajustes", icon: Settings },
+];
+
+/** Vistas visibles para el usuario: las que piden permiso solo aparecen si su rol lo tiene. */
+export const visibleNav = (items: NavItem[], user: SidebarUser) =>
+  items.filter((n) => !n.permiso || puede(user, n.permiso));
 
 export const VIEW_LABEL: Record<DashboardView, string> = Object.fromEntries(
   [...PORTFOLIO_NAV, ...SYSTEM_NAV].map((n) => [n.id, n.label]),
@@ -38,7 +49,7 @@ type Props = {
   onNavigate: (v: DashboardView) => void;
 };
 
-/** Usuario de la sesión en vivo; sin sesión se muestra el perfil de la demo. */
+/** Usuario de la sesión. */
 export type SidebarUser = { nombre: string; rol: string } | null;
 
 const initials = (name: string) =>
@@ -75,7 +86,7 @@ function NavButton({
     >
       <Icon className={cn("size-[18px] shrink-0", active ? "text-brand-cyan" : "text-navy-ink")} aria-hidden="true" />
       <span className="flex-1 truncate">{item.label}</span>
-      {badge !== undefined && (
+      {badge !== undefined && badge > 0 && (
         <span className="tabular rounded-full bg-brand-yellow px-2 py-0.5 text-[12px] font-bold text-brand-navy">
           {badge}
           <span className="sr-only"> priorizados</span>
@@ -86,8 +97,8 @@ function NavButton({
 }
 
 export function SidebarNav({ view, prioritized, onNavigate, user = null }: Props & { user?: SidebarUser }) {
-  const name = user?.nombre ?? "María Álvarez";
-  const role = user?.rol ?? "Analista de cobranzas";
+  const name = user?.nombre ?? "—";
+  const role = user ? (ROL_LABEL[user.rol as Rol] ?? user.rol) : "";
   return (
     <div className="flex h-full flex-col">
       <div className="px-5 pt-6 pb-8">
@@ -100,7 +111,7 @@ export function SidebarNav({ view, prioritized, onNavigate, user = null }: Props
         <div>
           <p className="px-3 pb-2 text-[11px] font-semibold tracking-wider text-navy-ink/80 uppercase">Cartera</p>
           <ul className="space-y-1">
-            {PORTFOLIO_NAV.map((item) => (
+            {visibleNav(PORTFOLIO_NAV, user).map((item) => (
               <li key={item.id}>
                 <NavButton
                   item={item}
@@ -115,7 +126,7 @@ export function SidebarNav({ view, prioritized, onNavigate, user = null }: Props
         <div>
           <p className="px-3 pb-2 text-[11px] font-semibold tracking-wider text-navy-ink/80 uppercase">Sistema</p>
           <ul className="space-y-1">
-            {SYSTEM_NAV.map((item) => (
+            {visibleNav(SYSTEM_NAV, user).map((item) => (
               <li key={item.id}>
                 <NavButton item={item} active={view === item.id} onClick={() => onNavigate(item.id)} />
               </li>
@@ -168,7 +179,7 @@ export function MobileTabBar({ view, prioritized, onNavigate }: Props) {
                 {active && <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-brand-cyan" aria-hidden="true" />}
                 <span className="relative">
                   <Icon className={cn("size-5", active && "text-brand-cyan")} aria-hidden="true" />
-                  {item.id === "risk" && (
+                  {item.id === "risk" && prioritized > 0 && (
                     <span className="tabular absolute -top-1.5 -right-3 rounded-full bg-brand-yellow px-1 text-[10px] leading-4 font-bold text-brand-navy">
                       {prioritized}
                     </span>

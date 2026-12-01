@@ -1,0 +1,137 @@
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
+import { PX_EASE, PX_FOCUS_DARK } from "./bentoTokens";
+import { ImpactVideo } from "./ImpactVideo";
+import { revealDelay } from "./reveal";
+
+const IMPACT = [
+  { value: "-38", unit: "%", label: "Mora temprana", detail: "Reducción proyectada en contratos intervenidos a tiempo.", tone: "text-[#FFD000]" },
+  { value: "14", unit: "días", label: "Margen previo", detail: "Ventana de acción antes del vencimiento de la cuota.", tone: "text-white" },
+  { value: "Top 20", unit: "%", label: "Foco semanal", detail: "Priorización de cartera para el equipo de cobranzas.", tone: "text-[#00DCEB]" },
+  { value: "100", unit: "%", label: "Control humano", detail: "Ningún mensaje se envía sin aprobación del analista.", tone: "text-[#00DCEB]" },
+];
+
+/**
+ * Divisores por posición: 1 col (líneas horizontales) → 2×2 (cruz) → 4 en fila (solo verticales).
+ */
+const DIVIDER = [
+  "lg:pr-8",
+  "border-t sm:border-t-0 sm:border-l sm:pl-8 lg:px-8",
+  "border-t sm:pr-8 lg:border-t-0 lg:border-l lg:px-8",
+  "border-t sm:border-l sm:pl-8 lg:border-t-0 lg:pr-0",
+];
+
+export function ImpactSection() {
+  return (
+    <section
+      id="impacto"
+      aria-labelledby="impacto-title"
+      className="relative isolate scroll-mt-36 overflow-hidden rounded-t-[32px] bg-[#101F50] text-white md:scroll-mt-28 lg:rounded-t-[40px]"
+    >
+      {/* Haz de luz suave detrás del grid de impacto (estático, no compite con la lectura) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,#000_55%,transparent)] bg-gradient-to-l from-[#0069D9]/35 via-[#00DCEB]/10 via-45% to-transparent to-75%"
+      />
+      <div aria-hidden="true" className="pointer-events-none absolute -top-1/3 right-[-10%] -z-10 h-[90%] w-[55%] rounded-full bg-[#00DCEB]/10 blur-3xl" />
+      {/* Trama de trayectoria + pulso: enmarca las métricas sin competir con ellas (estática). */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 800 400"
+        preserveAspectRatio="xMidYMid slice"
+        className="pointer-events-none absolute inset-0 -z-10 h-full w-full [mask-image:linear-gradient(to_bottom,#000_60%,transparent)]"
+      >
+        <defs>
+          <pattern id="im-dots" width="32" height="32" patternUnits="userSpaceOnUse">
+            <circle cx="1.5" cy="1.5" r="1.5" fill="#00DCEB" fillOpacity="0.12" />
+          </pattern>
+          <linearGradient id="im-fade" x1="0" x2="1">
+            <stop offset="0" stopColor="#00DCEB" stopOpacity="0" />
+            <stop offset="0.45" stopColor="#00DCEB" stopOpacity="0.35" />
+            <stop offset="1" stopColor="#00DCEB" stopOpacity="0.08" />
+          </linearGradient>
+        </defs>
+        <rect width="800" height="400" fill="url(#im-dots)" />
+        {/* Trayectorias paralelas del vehículo */}
+        <path d="M-20 330 C 160 320, 220 250, 360 250 S 560 170, 820 120" fill="none" stroke="url(#im-fade)" strokeWidth="1.5" />
+        <path d="M-20 360 C 170 350, 240 285, 380 282 S 580 205, 820 160" fill="none" stroke="url(#im-fade)" strokeWidth="1" strokeOpacity="0.6" />
+        {/* Pulso: una lectura de riesgo que sube y vuelve a la calma tras la intervención */}
+        <path
+          d="M-20 70 H 470 l 14 -26 l 16 52 l 14 -40 l 10 14 H 820"
+          fill="none"
+          stroke="#00DCEB"
+          strokeOpacity="0.16"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+        <circle cx="360" cy="250" r="3" fill="#00DCEB" fillOpacity="0.5" />
+      </svg>
+
+      <div className="relative z-10 mx-auto max-w-7xl px-4 pt-16 pb-14 sm:px-6 sm:pt-20 lg:px-8 lg:pt-24 lg:pb-20">
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-14">
+          <div className="lg:col-span-7">
+            <p className="sr font-data mb-3 text-sm font-medium tracking-[0.12em] text-[#00DCEB] uppercase">03 · El impacto</p>
+            <h2
+              id="impacto-title"
+              style={revealDelay(1)}
+              className="sr font-display text-3xl leading-[1.1] font-bold tracking-[-0.025em] text-balance sm:text-4xl lg:text-[44px]"
+            >
+              <span className="block text-white">Menos cobranza reactiva.</span>
+              <span className="block text-[#00DCEB]">Más intervención preventiva.</span>
+            </h2>
+            <p style={revealDelay(2)} className="sr mt-5 max-w-xl text-base leading-relaxed text-pretty text-[#DCE4EF] sm:text-lg">
+              Al anticipar el riesgo 14 días antes, Millennium concentra a su equipo en el 20% crítico y ayuda al conductor a
+              tiempo para que no pierda su herramienta de trabajo.
+            </p>
+            <div className="sr mt-8" style={revealDelay(3)}>
+              <Link
+                href="/dashboard"
+                className={`inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-2xl bg-[#FFD000] px-7 text-base font-bold text-[#101F50] shadow-lg transition-[background-color,transform] duration-150 ${PX_EASE} hover:bg-[#FFE047] active:scale-[0.98] motion-reduce:active:scale-100 ${PX_FOCUS_DARK}`}
+              >
+                Abrir Panel Operativo
+                <ArrowUpRight className="size-5" strokeWidth={2.25} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+
+          {/* Marco multimedia: video en bucle con tinte navy para fundirse con el fondo. */}
+          <figure className="sr-scale mx-auto w-full max-w-md lg:col-span-5 lg:max-w-none" style={revealDelay(2)}>
+            <div className="relative aspect-[4/5] overflow-hidden rounded-2xl border border-white/15 bg-[#101F50] shadow-[0_24px_48px_-24px_rgba(0,0,0,0.6)]">
+              {/* El archivo es 16:9 con la toma vertical (9:16) al centro y bandas negras: la escala recorta las bandas. */}
+              <div className="absolute inset-0 scale-[1.45]">
+                <ImpactVideo />
+              </div>
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#101F50]/25 mix-blend-multiply" />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#101F50]/70 via-[#101F50]/10 to-transparent"
+              />
+              <figcaption className="absolute bottom-4 left-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#101F50]/80 px-3.5 py-1.5 text-[13px] font-medium text-[#DCE4EF]">
+                <span className="size-1.5 rounded-full bg-[#00DCEB]" aria-hidden="true" />
+                Conductor en ruta · cuota protegida
+              </figcaption>
+            </div>
+          </figure>
+        </div>
+
+        {/* Métricas ejecutivas: una fila con divisores verticales sutiles, sin cajas. */}
+        <ul className="mt-14 grid grid-cols-1 border-t border-white/10 pt-4 sm:grid-cols-2 sm:pt-10 lg:mt-20 lg:grid-cols-4 lg:pt-12">
+          {IMPACT.map((m, i) => (
+            <li
+              key={m.label}
+              className={`sr border-white/10 py-6 lg:py-0 ${DIVIDER[i]}`}
+              style={revealDelay(i, 120)}
+            >
+              <p className={`font-data text-4xl font-bold tracking-[-0.02em] tabular-nums lg:text-5xl ${m.tone}`}>
+                {m.value}
+                <span className="ml-1 text-xl font-semibold lg:text-2xl">{m.unit}</span>
+              </p>
+              <p className="mt-3 text-base font-semibold text-white">{m.label}</p>
+              <p className="mt-1 max-w-[30ch] text-sm leading-relaxed text-[#C9D6EA]">{m.detail}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}

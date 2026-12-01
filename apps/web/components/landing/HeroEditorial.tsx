@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { PulseLogo } from "@/components/brand/PulseLogo";
 import { AuroraBeams } from "./AuroraBeams";
+import { HeroTypewriter } from "./HeroTypewriter";
+import { NAV_ITEMS, PANEL_ITEM } from "./navItems";
 
 /**
  * Portada editorial PULSE AI a pantalla completa (composición de capas tipo Aequix).
@@ -10,15 +12,6 @@ import { AuroraBeams } from "./AuroraBeams";
  *  Capa 3 · navegación, columna editorial y píldoras de vidrio sobre la ventana.
  * Coreografía 100 % CSS (`.he-*` en globals.css): sin JS, sin FOUC y en compositor desde el primer paint.
  */
-
-const NAV = [
-  { label: "Resumen", href: "#resumen" },
-  { label: "Evidencia", href: "#evidencia" },
-  { label: "Metodología", href: "#metodologia" },
-  { label: "Panel Operativo", href: "/dashboard" },
-];
-
-const LINES = ["Anticipa el riesgo.", "Actúa con", "evidencia."];
 
 const PILLS = [
   { value: "92%", label: "Cobertura GPS Activa" },
@@ -51,7 +44,7 @@ export function HeroEditorial() {
           muted
           playsInline
           preload="auto"
-          className="h-full w-full object-cover"
+          className="he-video h-full w-full object-cover"
         />
         <div className="absolute inset-0 bg-[#101F50]/35" />
       </div>
@@ -93,7 +86,7 @@ export function HeroEditorial() {
             </Link>
             <nav aria-label="Principal" className="hidden md:block">
               <ul className="flex items-center gap-1">
-                {NAV.map((item) => (
+                {NAV_ITEMS.map((item) => (
                   <li key={item.label}>
                     <Link
                       href={item.href}
@@ -110,8 +103,8 @@ export function HeroEditorial() {
               Hack[CIS] UNI 2026
             </span>
             <Link
-              href="/dashboard"
-              className="inline-flex min-h-11 items-center rounded-lg border border-white/25 bg-white/5 px-4 text-sm font-medium text-white md:hidden"
+              href={PANEL_ITEM.href}
+              className="he-press inline-flex min-h-11 items-center rounded-lg border border-white/25 bg-white/5 px-4 text-sm font-medium text-white md:hidden"
             >
               Panel
             </Link>
@@ -123,13 +116,9 @@ export function HeroEditorial() {
               id="hero-title"
               className="text-[2.75rem] leading-[1.02] font-semibold tracking-[-0.035em] text-balance text-white sm:text-6xl lg:text-[4rem] xl:text-[4.5rem] 2xl:text-[5.25rem]"
             >
-              {LINES.map((line, i) => (
-                <span key={line} className="-mb-[0.12em] block overflow-hidden pb-[0.12em] lg:w-max">
-                  <span className="he-line block lg:whitespace-nowrap" style={{ animationDelay: `${100 + i * 120}ms` }}>
-                    {i === LINES.length - 1 ? <span className="text-[#00DCEB]">{line}</span> : line}
-                  </span>
-                </span>
-              ))}
+              {/* Fase 1 (0–450 ms): la línea 1 entra desde la izquierda. Fase 2 (420 ms): HeroTypewriter escribe el resto. */}
+              <span className="he-lead -mb-[0.12em] block pb-[0.12em] lg:w-max lg:whitespace-nowrap">Anticipa el riesgo.</span>
+              <HeroTypewriter lineClass="block lg:w-max lg:whitespace-nowrap" />
             </h1>
             <p className="he-sub mt-6 max-w-md text-[15px] leading-relaxed text-[#B8C7E0] sm:text-base lg:max-w-[25rem]">
               Inteligencia telemática GPS y scoring predictivo semanal para anticipar la morosidad vehicular antes de
@@ -146,10 +135,10 @@ export function HeroEditorial() {
               </span>
               <span className="he-cta inline-flex" style={{ animationDelay: "1380ms" }}>
                 <a
-                  href="#evidencia"
+                  href="#solucion"
                   className="he-press inline-flex min-h-12 items-center rounded-lg border border-white/25 bg-white/5 px-6 text-[15px] font-medium text-white hover:border-[#00DCEB]/50 hover:bg-white/10"
                 >
-                  Ver evidencia
+                  Ver la solución
                 </a>
               </span>
             </div>

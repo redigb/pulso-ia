@@ -1,40 +1,46 @@
-import { PulseLogo } from "@/components/brand/PulseLogo";
-import { ClosingBannerSection } from "@/components/landing/ClosingBannerSection";
-import { EvidenceBentoSection } from "@/components/landing/EvidenceBentoSection";
 import { FloatingNav } from "@/components/landing/FloatingNav";
-import { FlowBentoSection } from "@/components/landing/FlowBentoSection";
+import { FooterSection } from "@/components/landing/FooterSection";
 import { HeroEditorial } from "@/components/landing/HeroEditorial";
+import { ImpactSection } from "@/components/landing/ImpactSection";
+import { ScrollReveal } from "@/components/landing/ScrollReveal";
+import { jakarta, jetbrains } from "@/components/landing/sectionFonts";
+import { SolutionSection } from "@/components/landing/SolutionSection";
+import { TechnologySection } from "@/components/landing/TechnologySection";
 import { TelemetryRibbon } from "@/components/landing/TelemetryRibbon";
 
 export default function Home() {
   return (
     <div id="top" className="flex min-h-screen flex-1 flex-col bg-[#F4F7FB] text-[#101F50]">
-      {/* Menú flotante azul con blur (visible cuando scrollY > 85vh) */}
-      <FloatingNav />
-
       {/* Portada Hero 100vh — no modificar */}
       <HeroEditorial />
 
-      {/* Flujo Bento inferior. `resumen` conserva el ancla de la navegación de la portada. */}
-      <main
-        id="resumen"
-        className="flex-1 scroll-mt-28 space-y-8 bg-[#F4F7FB] px-4 py-12 sm:space-y-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20"
-      >
-        <EvidenceBentoSection />
-        <TelemetryRibbon />
-        <FlowBentoSection />
-        <ClosingBannerSection />
-      </main>
+      {/* Menú azul anclado bajo la portada: en el flujo normal y sticky top-4 al hacer scroll.
+          Es hijo directo del contenedor raíz, así acompaña todo el recorrido hasta el footer. */}
+      <FloatingNav />
 
-      <footer className="border-t border-[#DCE4EF]">
-        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
-          <PulseLogo variant="light" />
-          <div className="max-w-[72ch] space-y-1 text-[13px] text-pretty text-ink-muted md:text-right">
-            <p>Datos simulados con fines de demostración. Ningún contrato corresponde a una persona real.</p>
-            <p>Ninguna acción se ejecuta sin revisión humana. Hack[CIS] UNI 2026.</p>
-          </div>
+      {/* Solución · Tecnología · Impacto. `resumen` conserva el ancla de la navegación de la portada.
+          Un solo ritmo vertical (space-y) entre bloques claros; la cinta cierra el lienzo claro y
+          el Impacto abre el tramo navy que continúa sin costura en el Footer. */}
+      <ScrollReveal
+        as="main"
+        id="resumen"
+        className={`${jakarta.variable} ${jetbrains.variable} font-display flex flex-1 scroll-mt-36 flex-col overflow-x-clip md:scroll-mt-28`}
+      >
+        {/* La Solución arranca directo bajo el menú (pt-14): sin tarjetas de ejes que repitan el navbar. */}
+        <div className="px-canvas space-y-20 px-4 pt-14 pb-16 sm:px-6 sm:pb-20 lg:space-y-28 lg:px-8 lg:pb-24">
+          <SolutionSection />
+          <TechnologySection />
         </div>
-      </footer>
+
+        {/* Separador técnico justo antes de 03 · El Impacto */}
+        <TelemetryRibbon />
+
+        <div className="bg-[#F4F7FB] pt-16 sm:pt-20 lg:pt-24">
+          <ImpactSection />
+        </div>
+      </ScrollReveal>
+
+      <FooterSection />
     </div>
   );
 }

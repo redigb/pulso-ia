@@ -76,6 +76,9 @@
 
 @theme inline {
   --font-sans: var(--font);
+  /* Secciones bajo la portada: display/UI y cifras (variables cargadas en sectionFonts.ts). */
+  --font-display: var(--font-jakarta), var(--font), system-ui, sans-serif;
+  --font-data: var(--font-jetbrains), ui-monospace, "SFMono-Regular", Menlo, monospace;
 
   --color-brand-navy: var(--brand-navy);
   --color-brand-blue: var(--brand-blue);
@@ -192,6 +195,23 @@
 @utility tabular {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
+}
+
+/*
+ * Plus Jakarta Sans trae un espacio de palabra de ~0.17em (≈0.15em con el tracking negativo de los titulares):
+ * "Operación normal" o "Pago al día" se leían como palabras pegadas. Se compensa hasta ~0.24em.
+ * `word-spacing` hereda el valor ya calculado en px, por eso se fija en cada descendiente (y se respeta su tamaño).
+ * Las cifras en JetBrains Mono quedan fuera: su espacio monoespaciado ya mide 0.6em.
+ */
+@layer base {
+  .font-display,
+  .font-display * {
+    word-spacing: 0.07em;
+  }
+  .font-display .font-data,
+  .font-display .font-data * {
+    word-spacing: normal;
+  }
 }
 
 /* Escala tipográfica oficial */
@@ -658,6 +678,80 @@
   }
 }
 
+/* Titular · fase 1: "Anticipa el riesgo." llega desde la izquierda y se enfoca (0–450 ms). */
+@keyframes he-lead-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-28px, 0, 0);
+    filter: blur(4px);
+  }
+}
+.he-lead {
+  animation: he-lead-in 450ms var(--ease-hero) both;
+}
+
+/* Video de fondo: entra con escala 0.97 → 1 mientras el corte de la ventana lo descubre. */
+@keyframes he-video-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.he-video {
+  animation: he-video-in 1100ms var(--ease-hero) 250ms both;
+}
+
+/* Titular · fase 2, máquina de escribir 100 % CSS (HeroTypewriter.tsx). Mismo reloj que `.he-lead`.
+ * Cada letra está oculta (visibility) hasta su `--tw-at`; ocupa su sitio desde el primer paint → CLS = 0.
+ * El cursor es un ::after absoluto de la letra recién escrita, visible solo durante su turno (`--tw-dur`). */
+@keyframes tw-type {
+  from,
+  to {
+    visibility: hidden;
+  }
+}
+@keyframes tw-caret-on {
+  from,
+  to {
+    visibility: visible;
+  }
+}
+@keyframes tw-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.tw-char {
+  position: relative;
+  animation: tw-type 1ms steps(1) var(--tw-at, 0ms) backwards;
+}
+.tw-char::after,
+.tw-first::before {
+  content: "";
+  position: absolute;
+  top: 0.12em;
+  bottom: 0.06em;
+  width: 0.06em;
+  border-radius: 1px;
+  background: #ffd000;
+  pointer-events: none;
+  visibility: hidden;
+}
+.tw-char::after {
+  left: 100%;
+  margin-left: 0.04em;
+  animation:
+    tw-caret-on var(--tw-dur, 0ms) steps(1) var(--tw-at, 0ms),
+    tw-blink 1060ms steps(1) var(--tw-at, 0ms) infinite;
+}
+/* Antes de la primera letra, el cursor espera en el inicio de la línea mientras se asienta la fase 1. */
+.tw-first::before {
+  left: 0;
+  animation:
+    tw-caret-on calc(var(--tw-at, 0ms) - 220ms) steps(1) 220ms,
+    tw-blink 1060ms steps(1) 220ms infinite;
+}
+
 /* Presión: respuesta inmediata, solo compositor. */
 .he-press {
   transition-property: transform, background-color, border-color;
@@ -675,8 +769,17 @@
   .he-cta,
   .he-pill,
   .he-stroke,
-  .he-frame {
+  .he-frame,
+  .he-video,
+  .he-lead {
     animation: none;
+  }
+  .tw-char {
+    animation: none;
+  }
+  .tw-char::after,
+  .tw-first::before {
+    display: none;
   }
   .he-press:active {
     transform: none;
@@ -894,16 +997,123 @@
   }
 }
 
-/* ═════════════ Entrada escalonada al hacer scroll (RevealList.tsx) ═════════════ */
-[data-reveal] > .reveal-item {
+/* ═════════════ Coreografía de entrada al hacer scroll (ScrollReveal.tsx) ═════════════
+ * `.sr` emerge desde abajo (24 px + escala 0.985), `.sr-scale` (gráficos, mini-visualizaciones) escala 0.97 → 1.
+ * 500 ms · cubic-bezier(0.22, 1, 0.36, 1) · retraso `--sr-d` (helper revealDelay: 80 ms por paso).
+ * El estado oculto solo existe con JS activo (`data-sr="on"`) y sin movimiento reducido:
+ * con `prefers-reduced-motion: reduce` todo está visible desde el inicio, sin esperar. */
+.sr,
+.sr-scale {
+  --sr-ease: cubic-bezier(0.22, 1, 0.36, 1);
   transition:
-    opacity 500ms ease,
-    transform 700ms cubic-bezier(0.16, 1, 0.3, 1);
-  transition-delay: calc(var(--reveal-i, 0) * 90ms);
+    opacity 500ms var(--sr-ease) var(--sr-d, 0ms),
+    transform 500ms var(--sr-ease) var(--sr-d, 0ms);
 }
-[data-reveal="pending"] > .reveal-item {
-  opacity: 0;
-  transform: translate3d(0, 16px, 0);
+.sr-scale {
+  transform-origin: 50% 60%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-sr="on"] .sr:not([data-sr-in]) {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(0.985);
+  }
+  [data-sr="on"] .sr-scale:not([data-sr-in]) {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  /* Trazado de las mini-visualizaciones de Tecnología al entrar su tarjeta. */
+  [data-sr="on"] .sr-scale:not([data-sr-in]) .tx-grow {
+    transform: scaleX(0);
+  }
+  [data-sr="on"] .sr-scale:not([data-sr-in]) .tx-radar-ring {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  [data-sr="on"] .sr-scale:not([data-sr-in]) .tx-check {
+    opacity: 0;
+    transform: translate3d(-6px, 0, 0);
+  }
+}
+/* Telemetría en mapa urbano (GpsCycleMap.tsx).
+ * La pose del auto la escribe rAF; aquí solo viven los estados por tramo. */
+.gm-tone {
+  transition:
+    fill 300ms ease,
+    stroke 300ms ease,
+    background-color 300ms ease,
+    color 300ms ease,
+    box-shadow 300ms ease;
+}
+.gm-hud {
+  transition: border-color 300ms ease;
+}
+/* En móvil el mapa mide ~330 px: el auto crece para seguir legible (escala desde su centro). */
+@media (max-width: 639px) {
+  .gm-car {
+    transform: scale(1.7);
+  }
+}
+.gm-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gm-pulse 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.gm-pulse[data-fast="true"] {
+  animation-duration: 1.05s;
+}
+@keyframes gm-pulse {
+  from {
+    transform: scale(0.75);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(2.3);
+    opacity: 0;
+  }
+}
+.gm-dot {
+  animation: gm-dot 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@keyframes gm-dot {
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+.gm-zone-fill {
+  fill-opacity: 0.06;
+  transition: fill-opacity 400ms ease;
+}
+.gm-zone[data-on="true"] .gm-zone-fill {
+  fill-opacity: 0.16;
+}
+.gm-zone-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.gm-zone[data-on="true"] .gm-zone-ring {
+  animation: gm-spin 14s linear infinite;
+}
+@keyframes gm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.gm-brake {
+  opacity: 0.15;
+  transition: opacity 300ms ease;
+}
+.gm-brake[data-on="true"] {
+  opacity: 0.9;
+}
+.tx-grow {
+  transform-origin: left center;
+  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--sr-d, 0ms) + 200ms);
+}
+.tx-check {
+  transition:
+    opacity 400ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--sr-d, 0ms) + var(--tx-i, 0) * 90ms + 250ms),
+    transform 400ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--sr-d, 0ms) + var(--tx-i, 0) * 90ms + 250ms);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -926,16 +1136,23 @@
     opacity: 1;
     transform: none;
   }
-  [data-reveal] > .reveal-item {
-    transition: opacity 200ms ease;
-    transition-delay: 0ms;
+  .sr,
+  .sr-scale,
+  .tx-grow,
+  .tx-check {
+    transition: none;
   }
-  [data-reveal="pending"] > .reveal-item {
-    transform: none;
+  .gm-pulse,
+  .gm-dot,
+  .gm-zone[data-on="true"] .gm-zone-ring {
+    animation: none;
+  }
+  .gm-pulse {
+    opacity: 0.45;
   }
 }
 
-/* ═════════════ Evidencia sobre Midnight Navy (EvidenceBentoSection.tsx) ═════════════
+/* ═════════════ Evidencia sobre Midnight Navy (SolutionSection.tsx) ═════════════
  * Trama de puntos cian + haz de luz en la esquina superior derecha. Capas estáticas: no se animan. */
 .ev-grid {
   position: absolute;
@@ -1026,102 +1243,9 @@
   }
 }
 
-/* ═════════════ Mini-visualizaciones del flujo (FlowVisuals.tsx) ═════════════ */
-.fv-dots {
-  background-image: radial-gradient(rgb(0 220 235 / 0.14) 1px, transparent 1.4px);
-  background-size: 16px 16px;
-}
-/* 01 · Pulso GPS */
-.fv-ring {
-  position: absolute;
-  top: -48px;
-  left: -48px;
-  width: 96px;
-  height: 96px;
-  border-radius: 9999px;
-  border: 1.5px solid rgb(0 220 235 / 0.7);
-  opacity: 0;
-}
-.fv[data-run="true"] .fv-ring {
-  animation: fv-ring 2400ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-@keyframes fv-ring {
-  from {
-    opacity: 0.9;
-    transform: scale(0.15);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1);
-  }
-}
-/* 02 · Score híbrido: la barra crece hasta el score y luego aparece el badge. */
-.fv-bar {
-  transform: scaleX(0);
-  transition: transform 1300ms cubic-bezier(0.16, 1, 0.3, 1) 0ms;
-}
-.fv[data-run="true"] .fv-bar {
-  transform: scaleX(var(--fv-score, 0.72));
-}
-.fv-badge {
-  opacity: 0;
-  transform: translateY(4px) scale(0.96);
-  transition:
-    opacity 240ms ease 1100ms,
-    transform 320ms cubic-bezier(0.16, 1, 0.3, 1) 1100ms;
-}
-.fv[data-run="true"] .fv-badge {
-  opacity: 1;
-  transform: none;
-}
-/* 03 · Alerta aprobada: la tarjeta sube, el check confirma y un brillo cian la recorre. */
-.fv-alert {
-  opacity: 0;
-  transform: translateY(10px) scale(0.98);
-  transition:
-    opacity 300ms ease,
-    transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.fv[data-run="true"] .fv-alert {
-  opacity: 1;
-  transform: none;
-}
-.fv-check {
-  opacity: 0;
-  transform: scale(0.6);
-  transition:
-    opacity 200ms ease 550ms,
-    transform 360ms cubic-bezier(0.34, 1.4, 0.64, 1) 550ms;
-}
-.fv[data-run="true"] .fv-check {
-  opacity: 1;
-  transform: none;
-}
-.fv-sheen {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(105deg, transparent 35%, rgb(0 220 235 / 0.22) 50%, transparent 65%);
-  transform: translateX(-100%);
-}
-.fv[data-run="true"] .fv-sheen {
-  animation: fv-sheen 4200ms cubic-bezier(0.65, 0, 0.35, 1) 900ms infinite;
-}
-@keyframes fv-sheen {
-  0% {
-    transform: translateX(-100%);
-  }
-  40%,
-  100% {
-    transform: translateX(100%);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .ev-live::after,
-  .tr-track,
-  .fv[data-run="true"] .fv-ring,
-  .fv[data-run="true"] .fv-sheen {
+  .tr-track {
     animation: none;
   }
   .ev-reading {
@@ -1133,23 +1257,359 @@
   .tr-track[aria-hidden="true"] {
     display: none;
   }
-  .fv-ring:first-child {
-    opacity: 0.5;
-    transform: scale(0.6);
-  }
-  .mc-focus,
-  .fv-bar,
-  .fv-badge,
-  .fv-alert,
-  .fv-check {
+  .mc-focus {
     transition: opacity 200ms ease;
   }
-  .fv-bar {
-    transform: scaleX(var(--fv-score, 0.72));
+}
+
+/* ═════════════ Solución · Tecnología · Impacto (PULIDO_SOLUCION_TECNOLOGIA_IMPACTO.md) ═════════════
+ * Curva única de estado: cubic-bezier(0.22, 1, 0.36, 1). Solo opacity/transform/color. */
+.px-swap {
+  animation: px-swap 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes px-swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
-  .fv-badge,
-  .fv-alert,
-  .fv-check {
+}
+/* Overlays del gráfico de movilidad según el módulo activo (01/02/03). */
+.mc-mode {
+  opacity: 0;
+  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mc-mode[data-on="true"] {
+  opacity: 1;
+}
+.mc[data-reveal="pending"] .mc-mode,
+.mc[data-reveal="pending"] .mc-window {
+  opacity: 0;
+}
+.mc-window {
+  transition: opacity 400ms ease 1500ms;
+}
+/* Radar de telemetría (Tecnología · Card 1). */
+.tx-radar-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    opacity 240ms ease,
+    stroke 240ms ease,
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--sr-d, 0ms) + var(--tx-i, 0) * 90ms + 150ms);
+}
+.tx-radar-sweep {
+  transform-box: view-box;
+  transform-origin: 60px 60px;
+  animation: tx-sweep 4s linear infinite;
+}
+.tx-radar[data-mode="fault"] .tx-radar-sweep {
+  animation-play-state: paused;
+  opacity: 0.15;
+}
+@keyframes tx-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Umbral móvil (Tecnología · Card 2): solo transform. */
+.tx-threshold {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Blip del vehículo en el radar (caída real): pulso suave, solo transform + opacity. */
+.tx-blip {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tx-blip 2200ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@keyframes tx-blip {
+  from {
+    opacity: 0.9;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+/* Flujo del motor (Tecnología · cabecera): un pulso baja 01 → 02 → 03 y cada nodo se enciende al llegar.
+   Ciclo de 5 s: segmento 1 (0–2 s), segmento 2 (2–4 s), 1 s de reposo. Solo transform + opacity. */
+.tx-flow-run {
+  opacity: 0;
+  animation: tx-flow-run 5s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  animation-delay: calc(var(--tx-i, 0) * 2s);
+}
+@keyframes tx-flow-run {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  4%,
+  36% {
+    opacity: 1;
+  }
+  40%,
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+.tx-flow-node {
+  opacity: 0;
+  animation: tx-flow-node 5s ease-out infinite;
+  animation-delay: calc(var(--tx-i, 0) * 2s);
+}
+@keyframes tx-flow-node {
+  0% {
+    opacity: 0.9;
+  }
+  22%,
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tx-flow-run,
+  .tx-flow-node {
+    animation: none;
+    opacity: 0;
+  }
+}
+/* Slider accesible con pulgar grande sobre Midnight Navy. */
+.tx-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  height: 32px;
+  cursor: pointer;
+}
+.tx-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.18);
+}
+.tx-range::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.18);
+}
+.tx-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid #00dceb;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+}
+.tx-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid #00dceb;
+}
+.tx-range:focus-visible {
+  outline: none;
+}
+.tx-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgb(0 220 235 / 0.45);
+}
+.tx-range:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px rgb(0 220 235 / 0.45);
+}
+@media (prefers-reduced-motion: reduce) {
+  .px-swap {
+    animation: fade-only 150ms ease;
+  }
+  .tx-radar-sweep {
+    animation: none;
+  }
+  .tx-threshold {
+    transition: none;
+  }
+  .tx-blip {
+    animation: none;
+  }
+  .mc-window {
+    transition: none;
+  }
+}
+
+/* ═════════════ Navegación única + ejes (FloatingNav.tsx, AxisNav.tsx, TelemetryRibbon.tsx) ═════════════
+ * Solo transform + opacity, ≤ 300 ms, ease-out. */
+.tr {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.nav-underline {
+  transform-origin: left center;
+  transition:
+    transform 200ms ease-out,
+    opacity 200ms ease-out;
+}
+.nav-chips {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.nav-chips::-webkit-scrollbar {
+  display: none;
+}
+/* Tarjetas de ejes: el borde cian vive en una capa propia que solo cambia de opacidad. */
+.axis-card::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1.5px solid #00dceb;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease-out;
+}
+@media (hover: hover) {
+  .axis-card:hover::after {
+    opacity: 1;
+  }
+}
+.axis-card:focus-visible::after {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-underline {
+    transition: opacity 150ms ease-out;
+  }
+  .axis-card::after {
+    transition: none;
+  }
+}
+
+/* ═════════════ Lienzo editorial claro (page.tsx <main>) ═════════════
+ * Capa 1: retícula de puntos cada 24 px + líneas arquitectónicas cada 96 px en #DCE4EF al 50 %.
+ * Capa 2: resplandores ambientales (cian 8 % · azul 6 %) detrás de las secciones centrales.
+ * Todo estático: gradientes CSS, sin blur ni animación (cero coste de composición al hacer scroll). */
+.px-canvas {
+  position: relative;
+  isolation: isolate;
+  background-color: #f4f7fb;
+}
+.px-canvas::before,
+.px-canvas::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.px-canvas::before {
+  background-image:
+    radial-gradient(circle at 1px 1px, rgb(220 228 239 / 0.5) 1px, transparent 1.5px),
+    linear-gradient(to right, rgb(220 228 239 / 0.5) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(220 228 239 / 0.5) 1px, transparent 1px);
+  background-size:
+    24px 24px,
+    96px 96px,
+    96px 96px;
+  background-position: center top;
+  /* La retícula se desvanece en los bordes: textura, no cuadrícula de cuaderno. */
+  mask-image: radial-gradient(ellipse 85% 70% at 50% 45%, #000 40%, transparent 100%);
+}
+.px-canvas::after {
+  background:
+    radial-gradient(ellipse 48% 22% at 22% 30%, rgb(0 220 235 / 0.08), transparent 70%),
+    radial-gradient(ellipse 52% 24% at 82% 56%, rgb(0 105 217 / 0.06), transparent 70%),
+    radial-gradient(ellipse 40% 18% at 30% 84%, rgb(0 220 235 / 0.06), transparent 70%);
+}
+
+/* Tarjetas blancas sobre el lienzo: borde nítido, reflejo superior, sombra tintada en navy.
+ * La elevación usa `translate` (propiedad independiente de `transform`) para no chocar con la
+ * entrada de RevealList, que anima `transform`. */
+.px-card {
+  border: 1px solid #dce4ef;
+  background-color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 14px 34px -12px rgb(16 31 80 / 0.09);
+  transition:
+    translate 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    scale 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Tarjeta + entrada: `.sr` anima transform/opacity; la elevación y la presión usan translate/scale. */
+.px-card.sr,
+.px-card.sr-scale {
+  transition:
+    opacity 500ms var(--sr-ease) var(--sr-d, 0ms),
+    transform 500ms var(--sr-ease) var(--sr-d, 0ms),
+    translate 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    scale 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Presión de resorte en tarjetas-enlace: responde al instante y vuelve con la curva de salida. */
+.px-press:active {
+  scale: 0.98;
+}
+@media (hover: hover) and (pointer: fine) {
+  .px-card--lift:hover {
+    translate: 0 -2px;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      0 20px 40px -14px rgb(16 31 80 / 0.14);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .px-card--lift:hover {
+    translate: none;
+  }
+  .px-press:active {
+    scale: none;
+  }
+}
+
+/* ── Solución · pasos con íconos editoriales ─────────────────────────────────────────────
+   Reposo: trazo navy, acentos atenuados. Hover (solo puntero fino): trazo #0069D9 + brillo cian.
+   Activo: trazo blanco y acentos cian/amarillo a plena intensidad con halo cian. */
+.step-card {
+  --step-tile: #f4f7fb;
+}
+.step-card[data-on="true"] {
+  --step-tile: #17285e;
+}
+.step-icon {
+  color: #101f50;
+  transition:
+    color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.step-accent {
+  opacity: 0.55;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.step-card[data-on="true"] .step-icon {
+  color: #ffffff;
+  filter: drop-shadow(0 0 6px rgb(0 220 235 / 0.55));
+}
+.step-card[data-on="true"] .step-accent {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .step-card[data-on="false"]:hover .step-icon {
+    color: #0069d9;
+    filter: drop-shadow(0 0 5px rgb(0 105 217 / 0.35));
+  }
+  .step-card:hover .step-accent {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step-accent {
+    transition: opacity 150ms ease;
+  }
+  .step-card:hover .step-accent {
     transform: none;
   }
 }

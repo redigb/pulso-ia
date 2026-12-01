@@ -1,5 +1,5 @@
 /**
- * Cinta separadora entre secciones: indicadores técnicos del sistema en desplazamiento continuo.
+ * Cinta separadora a todo el ancho, justo antes de 03 · El Impacto: indicadores técnicos del sistema en desplazamiento continuo.
  * La pista se duplica para un bucle sin costura; la copia no la lee el lector de pantalla.
  * Se detiene al pasar el mouse y queda estática con `prefers-reduced-motion` (ver `.tr-*` en globals.css).
  */
@@ -23,7 +23,7 @@ function Track({ hidden }: { hidden?: boolean }) {
             className={`relative size-1.5 rounded-full ${item.tone === "cyan" ? "bg-[#00DCEB]" : "bg-[#FFD000]"} ${item.live ? "ev-live" : ""}`}
           />
           <span
-            className={`tabular text-[11px] font-semibold tracking-[0.14em] ${item.tone === "cyan" ? "text-[#00DCEB]" : "text-[#FFD000]"}`}
+            className={`font-data tabular text-xs font-medium tracking-[0.14em] ${item.tone === "cyan" ? "text-[#0069D9]" : "text-[#101F50]"}`}
           >
             {item.label}
           </span>
@@ -38,7 +38,7 @@ export function TelemetryRibbon() {
     <div
       role="region"
       aria-label="Indicadores del sistema"
-      className="tr mx-auto flex max-w-7xl overflow-hidden rounded-2xl border border-[#00DCEB]/15 bg-[#101F50] py-3.5"
+      className="tr flex w-full overflow-hidden border-y border-[#DCE4EF] bg-white/70 py-4"
     >
       <Track />
       <Track hidden />

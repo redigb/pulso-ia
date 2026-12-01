@@ -2,11 +2,11 @@
 
 import type { ComponentType, SVGProps } from "react";
 import Link from "next/link";
-import { Activity, FlaskConical, LayoutDashboard, Radar, ScanSearch, Settings } from "lucide-react";
+import { Activity, FlaskConical, LayoutDashboard, Map as MapIcon, Radar, ScanSearch, Settings } from "lucide-react";
 import { PulseLogo } from "@/components/brand/PulseLogo";
 import { cn } from "@/lib/utils";
 
-export type DashboardView = "resumen" | "risk" | "mobility" | "investigator" | "policy" | "config";
+export type DashboardView = "resumen" | "risk" | "zones" | "mobility" | "investigator" | "policy" | "config";
 
 type NavItem = {
   id: DashboardView;
@@ -18,6 +18,7 @@ type NavItem = {
 export const PORTFOLIO_NAV: NavItem[] = [
   { id: "resumen", label: "Resumen", short: "Resumen", icon: LayoutDashboard },
   { id: "risk", label: "Risk Intelligence", short: "Riesgo", icon: Radar },
+  { id: "zones", label: "Mapa por zonas", short: "Zonas", icon: MapIcon },
   { id: "mobility", label: "Mobility DNA", short: "Movilidad", icon: Activity },
   { id: "investigator", label: "AI Investigator", short: "Investigar", icon: ScanSearch },
   { id: "policy", label: "Policy Lab", short: "Políticas", icon: FlaskConical },
@@ -36,6 +37,17 @@ type Props = {
   prioritized: number;
   onNavigate: (v: DashboardView) => void;
 };
+
+/** Usuario de la sesión en vivo; sin sesión se muestra el perfil de la demo. */
+export type SidebarUser = { nombre: string; rol: string } | null;
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");
 
 function NavButton({
   item,
@@ -73,7 +85,9 @@ function NavButton({
   );
 }
 
-export function SidebarNav({ view, prioritized, onNavigate }: Props) {
+export function SidebarNav({ view, prioritized, onNavigate, user = null }: Props & { user?: SidebarUser }) {
+  const name = user?.nombre ?? "María Álvarez";
+  const role = user?.rol ?? "Analista de cobranzas";
   return (
     <div className="flex h-full flex-col">
       <div className="px-5 pt-6 pb-8">
@@ -115,11 +129,11 @@ export function SidebarNav({ view, prioritized, onNavigate }: Props) {
           className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#00A8E8] text-[13px] font-bold text-brand-navy"
           aria-hidden="true"
         >
-          MA
+          {initials(name) || "?"}
         </span>
         <span className="min-w-0 leading-tight">
-          <span className="block truncate text-[14px] font-semibold text-white">María Álvarez</span>
-          <span className="block truncate text-[12px] text-navy-ink">Analista de cobranzas</span>
+          <span className="block truncate text-[14px] font-semibold text-white">{name}</span>
+          <span className="block truncate text-[12px] text-navy-ink first-letter:uppercase">{role}</span>
         </span>
       </div>
     </div>

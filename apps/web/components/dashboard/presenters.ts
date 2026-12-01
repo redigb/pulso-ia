@@ -2,12 +2,12 @@
  * Presentadores de UI sobre el motor de riesgo. No alteran lib/risk.ts ni los
  * datos: solo traducen un RankedContract al vocabulario visual de PULSE AI.
  */
-import { WEEKS, type ContractAlert, type WeekId } from "@/data/mockContracts";
+import type { ContractAlert, WeekId } from "@/data/mockContracts";
 import {
   DEFAULT_POLICY,
   computePolicyRanking,
   policiesEqual,
-  weekIndex,
+  portfolioWeeks,
   type LegoPolicyConfig,
   type RankedContract,
 } from "@/lib/risk";
@@ -158,9 +158,10 @@ export type WeekStats = { week: WeekId; avgRisk: number; avgTopRisk: number; avg
 
 /** Serie semanal de la cartera hasta el corte (respeta el corte temporal). */
 export function portfolioSeries(contracts: ContractAlert[], policy: LegoPolicyConfig, cut: WeekId): WeekStats[] {
-  const end = weekIndex(cut);
+  const weeks = portfolioWeeks(contracts);
+  const end = weeks.indexOf(cut) === -1 ? weeks.length - 1 : weeks.indexOf(cut);
   // snapshotAt necesita al menos dos semanas previas de línea base.
-  return WEEKS.slice(1, end + 1).map(({ id }) => {
+  return weeks.slice(1, end + 1).map((id) => {
     const ranked = computePolicyRanking(contracts, policy, id);
     const top = ranked.filter((r) => r.inTop);
     const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);

@@ -1,5 +1,4 @@
 import {
-  WEEKS,
   type ContractAlert,
   type GpsQualityStatus,
   type WeekId,
@@ -64,18 +63,32 @@ export interface RankedContract {
 
 const clamp = (v: number, min = 0, max = 1) => Math.min(max, Math.max(min, v));
 
-export function weekIndex(week: WeekId): number {
-  return WEEKS.findIndex((w) => w.id === week);
+/**
+ * Posición de `week` en el historial del contrato. Cada contrato trae sus propias semanas (el
+ * mock S43–S48 o las 6 semanas reales hasta el corte de la API), así el motor acepta cualquier
+ * corte. Si la semana no está, se usa la última disponible.
+ */
+export function weekIndex(history: WeeklyActivity[], week: WeekId): number {
+  const i = history.findIndex((w) => w.week === week);
+  return i === -1 ? history.length - 1 : i;
 }
+
+/** Semanas de la cartera, en orden (las del primer contrato; todos comparten el corte). */
+export function portfolioWeeks(contracts: ContractAlert[]): WeekId[] {
+  return contracts[0]?.weeklyActivityHistory.map((w) => w.week) ?? [];
+}
+
+const EMPTY_WEEK: WeeklyActivity = { week: "", km: 0, meta: 0, gpsPct: 0 };
 
 /** Respeta el corte temporal: solo usa semanas iguales o anteriores a `cut`. */
 export function snapshotAt(contract: ContractAlert, cut: WeekId): ContractSnapshot {
-  const end = weekIndex(cut);
-  const window = contract.weeklyActivityHistory.slice(Math.max(0, end - 3), end + 1);
-  const baseline = (window[0].km + window[1].km) / 2;
+  const history = contract.weeklyActivityHistory.length ? contract.weeklyActivityHistory : [EMPTY_WEEK];
+  const end = weekIndex(history, cut);
+  const window = history.slice(Math.max(0, end - 3), end + 1);
+  const baseline = window.length > 1 ? (window[0].km + window[1].km) / 2 : window[0].km;
   const last = window[window.length - 1];
-  const activityChangePct = Math.round(((last.km - baseline) / baseline) * 100);
-  const weeksBack = WEEKS.length - 1 - end;
+  const activityChangePct = baseline > 0 ? Math.round(((last.km - baseline) / baseline) * 100) : 0;
+  const weeksBack = history.length - 1 - end;
 
   let gpsQualityStatus: GpsQualityStatus = "CONFIABLE";
   if (last.gpsPct < 60) {

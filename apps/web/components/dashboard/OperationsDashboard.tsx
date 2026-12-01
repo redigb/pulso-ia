@@ -4,17 +4,17 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, ChevronDown, Menu, RotateCcw, ScanSearch } from "lucide-react";
 import { PulseLogo } from "@/components/brand/PulseLogo";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import type { Agreement, TechSupport } from "@/data/mockContracts";
 import {
-  WEEKS,
-  mockContracts,
-  type Agreement,
-  type ContractAlert,
-  type TechSupport,
-  type WeekId,
-} from "@/data/mockContracts";
-import { DEFAULT_POLICY, computePolicyRanking, policiesEqual, type LegoPolicyConfig } from "@/lib/risk";
+  DEFAULT_POLICY,
+  computePolicyRanking,
+  policiesEqual,
+  portfolioWeeks,
+  type LegoPolicyConfig,
+} from "@/lib/risk";
 import { cn } from "@/lib/utils";
 import { AlertsList, type AlertFilter } from "./AlertsList";
+import { ApiConnectionBar } from "./ApiConnection";
 import { AgentExplainer, ContractProfile, ManagerActions, MobilityFootprint } from "./ContractDetail";
 import { InvestigatorPanel } from "./InvestigatorPanel";
 import { KpiRow, type Period } from "./KpiRow";
@@ -23,12 +23,13 @@ import { RISK_META, asProbability, evidenceOf, investigatorTitle, portfolioSerie
 import { PriorityTable } from "./PriorityTable";
 import { RiskDistribution } from "./RiskDistribution";
 import { MobileTabBar, SidebarNav, VIEW_LABEL, type DashboardView } from "./Sidebar";
-
-const CUT_OPTIONS = WEEKS.slice(-3).reverse();
+import { useDashboardData } from "./useDashboardData";
+import { ZoneMap } from "./ZoneMap";
 
 const VIEW_INTRO: Record<DashboardView, string> = {
   resumen: "",
   risk: "Ranking completo de la cartera con el corte de capacidad de la política activa.",
+  zones: "Dónde opera la cartera de día: un círculo por zona de ~11 km con sus alertas priorizadas.",
   mobility: "Huella semanal del vehículo: kilómetros, meta y cobertura GPS hasta el corte.",
   investigator: "Evidencia, explicación y siguiente acción del contrato. Todo pasa por revisión humana.",
   policy: "Ajusta las Reglas Lego y mira cómo cambian el ranking y la distribución al instante.",
@@ -36,10 +37,11 @@ const VIEW_INTRO: Record<DashboardView, string> = {
 };
 
 export function OperationsDashboard() {
-  const [contracts, setContracts] = useState<ContractAlert[]>(mockContracts);
+  const data = useDashboardData();
+  const { contracts, engineCut: cut } = data;
+  // Aprobaciones de esta sesión, por fuente de datos (demo o corrida en vivo).
   const [approved, setApproved] = useState<Set<string>>(() => new Set());
   const [policy, setPolicy] = useState<LegoPolicyConfig>(DEFAULT_POLICY);
-  const [cut, setCut] = useState<WeekId>("S48");
   const [period, setPeriod] = useState<Period>("semana");
   const [view, setView] = useState<DashboardView>("resumen");
   const [filter, setFilter] = useState<AlertFilter>("todos");
@@ -53,11 +55,17 @@ export function OperationsDashboard() {
 
   const ranked = useMemo(() => computePolicyRanking(contracts, policy, cut), [contracts, policy, cut]);
   const series = useMemo(() => portfolioSeries(contracts, policy, cut), [contracts, policy, cut]);
+  const weeks = portfolioWeeks(contracts);
+  const historyRange = weeks.length ? `${weeks[0]}–${weeks[weeks.length - 1]}` : "sin semanas";
   const prioritized = ranked.filter((r) => r.inTop).length;
   const movedCount = ranked.filter((r) => r.rankDelta !== 0).length;
   const activeId = selectedId ?? ranked[0]?.contract.contractId ?? null;
   const selected = ranked.find((r) => r.contract.contractId === activeId) ?? ranked[0];
-  const cutWeek = WEEKS.find((w) => w.id === cut)!;
+  const cutWeek = data.cut;
+  const approvalKey = (id: string) => `${data.dataKey}:${id}`;
+  const isApproved = (id: string) =>
+    approved.has(approvalKey(id)) ||
+    (data.live && contracts.find((c) => c.contractId === id)?.workflowStatus === "MENSAJE_APROBADO");
 
   // Foco y desplazamiento al panel pedido, después de que la vista se renderiza.
   useEffect(() => {
@@ -92,22 +100,16 @@ export function OperationsDashboard() {
     if (!window.matchMedia("(min-width: 1280px)").matches) focus("panel");
   };
 
-  const update = (id: string, patch: Partial<ContractAlert>) =>
-    setContracts((prev) => prev.map((c) => (c.contractId === id ? { ...c, ...patch } : c)));
-
-  const onApprove = (draft: string) => {
-    const id = selected.contract.contractId;
-    setApproved((prev) => new Set(prev).add(id));
-    update(id, {
-      whatsappDraft: draft,
-      workflowStatus: selected.contract.workflowStatus === "PENDIENTE" ? "MENSAJE_APROBADO" : selected.contract.workflowStatus,
-    });
+  const onApprove = async (draft: string) => {
+    const contract = selected.contract;
+    await data.actions.approve(contract, draft);
+    setApproved((prev) => new Set(prev).add(approvalKey(contract.contractId)));
   };
 
   const subtitle = (
     <p className="tabular mt-1 flex items-center gap-2 text-[14px] text-ink-muted">
       <span className="size-2 rounded-full bg-brand-cyan" aria-hidden="true" />
-      Datos simulados · corte {cutWeek.label} · {cutWeek.date}
+      {data.live ? "Datos en vivo" : "Datos simulados"} · corte {cutWeek.label} · {cutWeek.date}
     </p>
   );
 
@@ -120,7 +122,26 @@ export function OperationsDashboard() {
   );
 
   let content: ReactNode;
-  switch (view) {
+  if (!selected && view !== "zones" && view !== "config") {
+    content = (
+      <>
+        <ViewHeader title={VIEW_LABEL[view]} subtitle={subtitle} />
+        <section className="rounded-[12px] border border-line bg-white px-6 py-12 text-center">
+          <p className="text-[17px] font-semibold text-ink">Este corte no tiene contratos evaluados</p>
+          <p className="mx-auto mt-1 max-w-[52ch] text-[14px] text-ink-muted">
+            La corrida todavía no tiene predicciones publicadas. Elige otro corte en Configuración.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate("config")}
+            className="mt-5 inline-flex min-h-[44px] items-center rounded-[8px] bg-brand-blue px-4 text-[14px] font-semibold text-white hover:bg-blue-hover"
+          >
+            Elegir otro corte
+          </button>
+        </section>
+      </>
+    );
+  } else switch (view) {
     case "resumen":
       content = (
         <>
@@ -187,6 +208,15 @@ export function OperationsDashboard() {
       );
       break;
 
+    case "zones":
+      content = (
+        <>
+          <ViewHeader title={VIEW_LABEL.zones} subtitle={<Intro view="zones" />} />
+          <ZoneMap map={data.zones} loading={data.loading} />
+        </>
+      );
+      break;
+
     case "mobility":
       content = (
         <>
@@ -212,20 +242,17 @@ export function OperationsDashboard() {
               <AgentExplainer
                 key={selected.contract.contractId}
                 item={selected}
-                approved={approved.has(selected.contract.contractId)}
-                isCurrentCut={cut === "S48"}
+                approved={isApproved(selected.contract.contractId)}
+                isCurrentCut={data.isLatestCut}
+                diagnosisCut={data.diagnosisCut}
                 onApprove={onApprove}
               />
             </div>
             <ManagerActions
               key={`${selected.contract.contractId}-actions`}
               item={selected}
-              onAgreement={(agreement: Agreement) =>
-                update(selected.contract.contractId, { agreement, workflowStatus: "ACUERDO" })
-              }
-              onTechSupport={(techSupport: TechSupport) =>
-                update(selected.contract.contractId, { techSupport, workflowStatus: "SOPORTE_TECNICO" })
-              }
+              onAgreement={(agreement: Agreement) => data.actions.agreement(selected.contract, agreement)}
+              onTechSupport={(techSupport: TechSupport) => data.actions.techSupport(selected.contract, techSupport)}
             />
           </div>
         </>
@@ -272,11 +299,12 @@ export function OperationsDashboard() {
                 <label className="relative">
                   <span className="sr-only">Semana de corte</span>
                   <select
-                    value={cut}
-                    onChange={(e) => setCut(e.target.value as WeekId)}
+                    value={cutWeek.id}
+                    disabled={data.loading}
+                    onChange={(e) => data.selectCut(e.target.value)}
                     className="tabular min-h-[44px] appearance-none rounded-[8px] border border-line bg-white pr-9 pl-3 text-[14px] text-ink hover:border-line-strong focus-visible:border-brand-blue"
                   >
-                    {CUT_OPTIONS.map((w) => (
+                    {data.cuts.map((w) => (
                       <option key={w.id} value={w.id}>
                         {w.label} · {w.date}
                       </option>
@@ -310,7 +338,13 @@ export function OperationsDashboard() {
             />
             <SettingRow
               title="Fuente de datos"
-              hint={`${contracts.length} contratos simulados, historial ${WEEKS[0].label}–${WEEKS[WEEKS.length - 1].label}. Sin datos personales reales.`}
+              hint={
+                data.live
+                  ? `API en vivo · ${contracts.length} contratos en la corrida ${cutWeek.label}.${
+                      data.user ? ` Sesión de ${data.user.nombre}.` : ""
+                    }`
+                  : `${contracts.length} contratos simulados, historial ${historyRange}. Sin datos personales reales.`
+              }
             />
             <SettingRow
               title="Envío de mensajes"
@@ -325,7 +359,7 @@ export function OperationsDashboard() {
   return (
     <div className="min-h-svh bg-surface lg:pl-[248px]">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] bg-brand-navy lg:block" aria-label="Navegación del panel">
-        <SidebarNav view={view} prioritized={prioritized} onNavigate={navigate} />
+        <SidebarNav view={view} prioritized={prioritized} onNavigate={navigate} user={data.user} />
       </aside>
 
       {/* Barra superior móvil */}
@@ -345,6 +379,15 @@ export function OperationsDashboard() {
       </header>
 
       <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-10">
+        <ApiConnectionBar
+          mode={data.mode}
+          user={data.user}
+          loading={data.loading}
+          error={data.error}
+          onLogin={data.login}
+          onLogout={() => void data.logout()}
+          onRetry={data.retry}
+        />
         {content}
       </main>
 
@@ -354,7 +397,7 @@ export function OperationsDashboard() {
         <SheetContent side="left" className="w-[280px] max-w-[85vw] border-white/10 bg-brand-navy p-0 text-white lg:hidden">
           <SheetTitle className="sr-only">Menú del panel</SheetTitle>
           <SheetDescription className="sr-only">Vistas de cartera y sistema.</SheetDescription>
-          <SidebarNav view={view} prioritized={prioritized} onNavigate={navigate} />
+          <SidebarNav view={view} prioritized={prioritized} onNavigate={navigate} user={data.user} />
         </SheetContent>
       </Sheet>
     </div>

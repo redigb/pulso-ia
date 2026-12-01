@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, useState, type FormEvent, type ReactNode } from "react";
-import { CheckCircle2, Handshake, MessageSquareText, Wrench } from "lucide-react";
+import { AlertCircle, CheckCircle2, Handshake, Loader2, MessageSquareText, Wrench } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import type { Agreement, FaultType, TechSupport } from "@/data/mockContracts";
 import type { RankedContract } from "@/lib/risk";
@@ -11,6 +11,21 @@ import { asProbability, riskLevel } from "./presenters";
 import { GpsCoverageBar, WeeklyKmChart } from "./WeeklyKmChart";
 
 const card = "rounded-[12px] border border-line bg-white";
+
+/** Las acciones pueden ser locales (demo) o ir a la API; en ese caso devuelven una promesa. */
+type Action<T> = (value: T) => void | Promise<void>;
+
+const messageOf = (e: unknown) =>
+  e instanceof Error && e.message ? e.message : "No se pudo guardar. Inténtalo de nuevo.";
+
+function ActionError({ id, message }: { id: string; message: string }) {
+  return (
+    <p id={id} role="alert" className="flex items-start gap-2 text-[13px] text-danger">
+      <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <span>{message}</span>
+    </p>
+  );
+}
 
 /** Cabecera del contrato: identidad, puntaje y composición del riesgo. */
 export const ContractProfile = forwardRef<HTMLHeadingElement, { item: RankedContract; topPct: number }>(
@@ -131,16 +146,33 @@ export function AgentExplainer({
   item,
   approved,
   isCurrentCut,
+  diagnosisCut,
   onApprove,
 }: {
   item: RankedContract;
   approved: boolean;
   isCurrentCut: boolean;
-  onApprove: (draft: string) => void;
+  /** Semana del diagnóstico del agente (el corte más reciente). */
+  diagnosisCut: string;
+  onApprove: Action<string>;
 }) {
   const c = item.contract;
   const [draft, setDraft] = useState(c.whatsappDraft);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const empty = draft.trim().length === 0;
+
+  const approve = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await onApprove(draft.trim());
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <section aria-labelledby="agente-title" className={cn(card, "p-5")}>
@@ -150,7 +182,7 @@ export function AgentExplainer({
       </h3>
       {!isCurrentCut && (
         <p className="mt-2 text-[13px] text-ink-muted">
-          Diagnóstico generado al corte S48. Los puntajes usan solo datos hasta el corte elegido.
+          Diagnóstico generado al corte {diagnosisCut}. Los puntajes usan solo datos hasta el corte elegido.
         </p>
       )}
       <p className="mt-3 max-w-[70ch] text-[15px] leading-[1.6] text-ink">{c.agentReason}</p>
@@ -175,7 +207,7 @@ export function AgentExplainer({
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         rows={5}
-        disabled={approved}
+        disabled={approved || busy}
         aria-invalid={empty || undefined}
         aria-describedby={empty && !approved ? "whatsapp-draft-error" : undefined}
         className="mt-1.5 w-full resize-y rounded-[8px] border border-line bg-white px-3 py-2.5 text-[14px] leading-[1.55] text-ink focus-visible:border-brand-blue disabled:bg-surface disabled:text-ink-muted aria-[invalid=true]:border-danger"
@@ -192,16 +224,21 @@ export function AgentExplainer({
           Mensaje aprobado y registrado. El envío queda a cargo del analista; nada sale automáticamente.
         </p>
       ) : (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-3 space-y-2">
+          {error && <ActionError id="whatsapp-approve-error" message={error} />}
+          <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-[13px] text-ink-muted">Nada se envía sin tu aprobación.</p>
           <button
             type="button"
-            disabled={empty}
-            onClick={() => onApprove(draft.trim())}
-            className="inline-flex min-h-[44px] items-center rounded-[8px] bg-brand-blue px-4 text-[14px] font-semibold text-white transition-colors duration-150 hover:bg-blue-hover disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={empty || busy}
+            aria-busy={busy || undefined}
+            onClick={approve}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-[8px] bg-brand-blue px-4 text-[14px] font-semibold text-white transition-colors duration-150 hover:bg-blue-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
+            {busy && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
             Aprobar y registrar
           </button>
+          </div>
         </div>
       )}
     </section>
@@ -217,8 +254,8 @@ export function ManagerActions({
   onTechSupport,
 }: {
   item: RankedContract;
-  onAgreement: (a: Agreement) => void;
-  onTechSupport: (t: TechSupport) => void;
+  onAgreement: Action<Agreement>;
+  onTechSupport: Action<TechSupport>;
 }) {
   const { agreement, techSupport } = item.contract;
   const suggestSupport = item.snapshot.gpsQualityStatus === "FALLA_BATERIA";
@@ -284,8 +321,26 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
   );
 }
 
-function SubmitRow({ saved, savedText, tone, label }: { saved: boolean; savedText: string; tone: string; label: string }) {
+function SubmitRow({
+  saved,
+  savedText,
+  tone,
+  label,
+  busy,
+  error,
+  errorId,
+}: {
+  saved: boolean;
+  savedText: string;
+  tone: string;
+  label: string;
+  busy: boolean;
+  error: string;
+  errorId: string;
+}) {
   return (
+    <div className="space-y-2">
+    {error && <ActionError id={errorId} message={error} />}
     <div className="flex flex-wrap items-center justify-between gap-3">
       {saved ? (
         <p role="status" className={cn("flex items-center gap-2 text-[14px]", tone)}>
@@ -296,21 +351,46 @@ function SubmitRow({ saved, savedText, tone, label }: { saved: boolean; savedTex
       )}
       <button
         type="submit"
-        className="inline-flex min-h-[44px] items-center rounded-[8px] bg-brand-blue px-4 text-[14px] font-semibold text-white transition-colors duration-150 hover:bg-blue-hover"
+        disabled={busy}
+        aria-busy={busy || undefined}
+        className="inline-flex min-h-[44px] items-center gap-2 rounded-[8px] bg-brand-blue px-4 text-[14px] font-semibold text-white transition-colors duration-150 hover:bg-blue-hover disabled:cursor-not-allowed disabled:opacity-60"
       >
+        {busy && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
         {label}
       </button>
+    </div>
     </div>
   );
 }
 
-function AgreementForm({ initial, onSave }: { initial?: Agreement; onSave: (a: Agreement) => void }) {
+/** Ejecuta la acción (local o en la API) y expone ocupado / error / guardado. */
+function useSave<T>(onSave: Action<T>, initiallySaved: boolean) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(initiallySaved);
+  const run = async (value: T) => {
+    setBusy(true);
+    setError("");
+    try {
+      await onSave(value);
+      setSaved(true);
+    } catch (e) {
+      setSaved(false);
+      setError(messageOf(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, error, saved, setSaved, run };
+}
+
+function AgreementForm({ initial, onSave }: { initial?: Agreement; onSave: Action<Agreement> }) {
   const [amount, setAmount] = useState(initial ? String(initial.amount) : "");
   const [promiseDate, setPromiseDate] = useState(initial?.promiseDate ?? "");
   const [followUpDate, setFollowUpDate] = useState(initial?.followUpDate ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [saved, setSaved] = useState(Boolean(initial));
+  const { busy, error, saved, setSaved, run } = useSave(onSave, Boolean(initial));
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -326,8 +406,7 @@ function AgreementForm({ initial, onSave }: { initial?: Agreement; onSave: (a: A
       setSaved(false);
       return;
     }
-    onSave({ amount: value, promiseDate, followUpDate, note: note.trim() });
-    setSaved(true);
+    void run({ amount: value, promiseDate, followUpDate, note: note.trim() });
   };
 
   return (
@@ -385,6 +464,9 @@ function AgreementForm({ initial, onSave }: { initial?: Agreement; onSave: (a: A
         savedText="Acuerdo guardado. Estado: Acuerdo."
         tone="text-ok"
         label={saved ? "Actualizar acuerdo" : "Guardar acuerdo"}
+        busy={busy}
+        error={error}
+        errorId="acuerdo-error"
       />
     </form>
   );
@@ -397,29 +479,32 @@ function SupportForm({
 }: {
   initial?: TechSupport;
   suggested: boolean;
-  onSave: (t: TechSupport) => void;
+  onSave: Action<TechSupport>;
 }) {
   const [faultType, setFaultType] = useState<FaultType | "">(initial?.faultType ?? (suggested ? "Batería" : ""));
   const [confirmed, setConfirmed] = useState(initial?.driverConfirmed ?? false);
   const [note, setNote] = useState(initial?.note ?? "");
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(Boolean(initial));
+  const [confirmError, setConfirmError] = useState("");
+  const save = useSave(onSave, Boolean(initial));
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!faultType) {
-      setError("Elige el tipo de avería para derivar al taller correcto.");
-      setSaved(false);
+    const faultMsg = faultType ? "" : "Elige el tipo de avería para derivar al taller correcto.";
+    // La API rechaza (422) una derivación sin confirmación del conductor: lo exigimos antes de enviar.
+    const confirmMsg = confirmed ? "" : "Confirma la avería con el conductor antes de derivar al taller.";
+    setError(faultMsg);
+    setConfirmError(confirmMsg);
+    if (!faultType || confirmMsg) {
+      save.setSaved(false);
       return;
     }
-    setError("");
-    onSave({ faultType, driverConfirmed: confirmed, note: note.trim() });
-    setSaved(true);
+    void save.run({ faultType, driverConfirmed: true, note: note.trim() });
   };
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
-      {suggested && !saved && (
+      {suggested && !save.saved && (
         <p className="flex items-start gap-2 rounded-[8px] bg-risk-high-bg px-3 py-2 text-[14px] text-ink">
           <span className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-yellow" aria-hidden="true" />
           La telemetría reporta bajo voltaje. El agente sugiere revisar la batería.
@@ -442,15 +527,28 @@ function SupportForm({
           ))}
         </select>
       </Field>
-      <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[14px] text-ink">
-        <input
-          type="checkbox"
-          checked={confirmed}
-          onChange={(e) => setConfirmed(e.target.checked)}
-          className="size-4 accent-[var(--brand-blue)]"
-        />
-        El conductor confirmó la avería por teléfono o WhatsApp
-      </label>
+      <div>
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[14px] text-ink">
+          <input
+            type="checkbox"
+            checked={confirmed}
+            onChange={(e) => {
+              setConfirmed(e.target.checked);
+              if (e.target.checked) setConfirmError("");
+            }}
+            aria-required="true"
+            aria-invalid={Boolean(confirmError)}
+            aria-describedby={confirmError ? "soporte-confirmado-error" : undefined}
+            className="size-4 accent-[var(--brand-blue)]"
+          />
+          El conductor confirmó la avería por teléfono o WhatsApp
+        </label>
+        {confirmError && (
+          <p id="soporte-confirmado-error" className="text-[13px] text-danger">
+            {confirmError}
+          </p>
+        )}
+      </div>
       <Field id="soporte-nota" label="Nota para el taller">
         <textarea
           id="soporte-nota"
@@ -462,10 +560,13 @@ function SupportForm({
         />
       </Field>
       <SubmitRow
-        saved={saved}
+        saved={save.saved}
         savedText="Derivado a taller. Estado: Soporte técnico."
         tone="text-ink"
-        label={saved ? "Actualizar derivación" : "Derivar a soporte técnico"}
+        label={save.saved ? "Actualizar derivación" : "Derivar a soporte técnico"}
+        busy={save.busy}
+        error={save.error}
+        errorId="soporte-error"
       />
     </form>
   );

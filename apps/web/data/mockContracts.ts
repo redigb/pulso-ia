@@ -14,7 +14,11 @@ export type WorkflowStatus =
   | "ACUERDO"
   | "SOPORTE_TECNICO";
 
-export type WeekId = "S43" | "S44" | "S45" | "S46" | "S47" | "S48";
+/**
+ * Semana ISO ("S48"). Abierto a cualquier corte real que devuelva la API (GET /cortes);
+ * los literales solo documentan las semanas del dataset simulado.
+ */
+export type WeekId = "S43" | "S44" | "S45" | "S46" | "S47" | "S48" | (string & {});
 
 export interface WeeklyActivity {
   week: WeekId;
@@ -68,7 +72,13 @@ export interface ContractAlert {
   techSupport?: TechSupport;
 }
 
-export const WEEKS: { id: WeekId; label: string; date: string }[] = [
+export interface WeekOption {
+  id: WeekId;
+  label: string;
+  date: string;
+}
+
+export const WEEKS: WeekOption[] = [
   { id: "S43", label: "S43", date: "25 Oct 2026" },
   { id: "S44", label: "S44", date: "1 Nov 2026" },
   { id: "S45", label: "S45", date: "8 Nov 2026" },
@@ -457,3 +467,20 @@ export const mockContracts: ContractAlert[] = [
     workflowStatus: "PENDIENTE",
   },
 ];
+
+/**
+ * Mapa por zonas simulado (forma de GET /alertas/zonas). Solo centros de celdas de ~11 km sobre
+ * Lima Metropolitana; ninguna posición real de un vehículo.
+ */
+export const mockZoneMap = {
+  run_id: 0,
+  cutoff_at: "2026-11-30T05:00:00Z",
+  zonas: [
+    { zona_id: "-121_-771", centro_lat: -12.05, centro_lng: -77.05, contratos: 5, priorizadas: 2, riesgo_promedio: 0.58 },
+    { zona_id: "-120_-770", centro_lat: -11.95, centro_lng: -76.95, contratos: 4, priorizadas: 1, riesgo_promedio: 0.44 },
+    { zona_id: "-122_-770", centro_lat: -12.15, centro_lng: -76.95, contratos: 3, priorizadas: 0, riesgo_promedio: 0.31 },
+  ],
+  otras_zonas: { contratos: 0, priorizadas: 0 },
+  min_contratos_por_zona: 3,
+  tamano_celda_km: 11,
+};

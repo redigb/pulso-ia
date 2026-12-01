@@ -21,6 +21,8 @@ function baseline(series: WeekStats[], period: Period) {
 export function KpiRow({ ranked, series, topPct, period }: Props) {
   const now = series[series.length - 1];
   const base = baseline(series, period);
+  // Sin al menos dos semanas de historial no hay serie que comparar.
+  if (!now || !base) return null;
   const total = ranked.length;
   const top = ranked.filter((r) => r.inTop);
   const pending = top.filter((r) => r.contract.workflowStatus === "PENDIENTE").length;

@@ -1,0 +1,1689 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * PULSE AI — Sistema visual oficial: claro + Midnight Navy.
+ * Cyan y amarillo son color de señal (puntos, trazos, rellenos), nunca texto sobre blanco.
+ */
+:root {
+  color-scheme: light;
+
+  --brand-navy: #101f50;
+  --brand-blue: #0069d9;
+  --brand-cyan: #00dceb;
+  --brand-yellow: #ffd000;
+  --surface: #f4f7fb;
+  --border-subtle: #dce4ef;
+  --text-muted-hero: #b8c7e0;
+  --text: #17243d;
+  --muted: #52647a;
+  --border: #dce4ef;
+  --radius: 12px;
+  --font: var(--font-inter), Inter, Arial, sans-serif;
+
+  /* Derivados del sistema */
+  --white: #ffffff;
+  --navy-2: #1a3170;
+  --navy-ink: #b8c7e0;
+  --blue-hover: #0058b8;
+  --blue-soft: #eef5ff;
+  --track: #eef2f7;
+  --line-strong: #c5d1e0;
+
+  /* Estados semánticos: siempre punto/icono + etiqueta */
+  --risk-high-bg: #fff6cc;
+  --risk-high-dot: #ffd000;
+  --risk-mid-bg: #e6f0ff;
+  --risk-mid-dot: #0069d9;
+  --risk-low-bg: #e0fafc;
+  --risk-low-dot: #00dceb;
+  --risk-none-bg: #eef2f7;
+  --risk-none-dot: #64748b;
+
+  /* Evidencia y formularios (contraste AA sobre blanco) */
+  --ok: #0b7f74;
+  --warn: #a15c07;
+  --danger: #b42318;
+
+  /* Puente con shadcn/ui */
+  --background: var(--white);
+  --foreground: var(--text);
+  --card: var(--white);
+  --card-foreground: var(--text);
+  --popover: var(--white);
+  --popover-foreground: var(--text);
+  --primary: var(--brand-blue);
+  --primary-foreground: #ffffff;
+  --secondary: var(--surface);
+  --secondary-foreground: var(--text);
+  --accent: var(--blue-soft);
+  --accent-foreground: var(--text);
+  --muted-foreground: var(--muted);
+  --destructive: var(--danger);
+  --input: var(--line-strong);
+  --ring: var(--brand-blue);
+
+  /* Tinta de la landing sobre el fondo 3D. TerrainGridBackground la
+   * reescribe en cada frame según la luminancia real del fondo; estos son
+   * los valores de scroll 0 (marino) para el primer paint. */
+  --pulse-bg: #101f50;
+  --pulse-fg: #ffffff;
+  --pulse-fg-muted: #cbd5e1;
+  --pulse-accent-text: #5ceeff;
+  --pulse-surface-border: rgb(255 255 255 / 0.16);
+}
+
+@theme inline {
+  --font-sans: var(--font);
+  /* Secciones bajo la portada: display/UI y cifras (variables cargadas en sectionFonts.ts). */
+  --font-display: var(--font-jakarta), var(--font), system-ui, sans-serif;
+  --font-data: var(--font-jetbrains), ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-blue: var(--brand-blue);
+  --color-brand-cyan: var(--brand-cyan);
+  --color-brand-yellow: var(--brand-yellow);
+  --color-navy-2: var(--navy-2);
+  --color-navy-ink: var(--navy-ink);
+  --color-blue-hover: var(--blue-hover);
+  --color-blue-soft: var(--blue-soft);
+  --color-surface: var(--surface);
+  --color-ink: var(--text);
+  --color-ink-muted: var(--muted);
+  --color-line: var(--border);
+  --color-line-strong: var(--line-strong);
+  --color-track: var(--track);
+
+  --color-risk-high-bg: var(--risk-high-bg);
+  --color-risk-high-dot: var(--risk-high-dot);
+  --color-risk-mid-bg: var(--risk-mid-bg);
+  --color-risk-mid-dot: var(--risk-mid-dot);
+  --color-risk-low-bg: var(--risk-low-bg);
+  --color-risk-low-dot: var(--risk-low-dot);
+  --color-risk-none-bg: var(--risk-none-bg);
+  --color-risk-none-dot: var(--risk-none-dot);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  /* shadcn usa "muted" como fondo: lo mapeamos al track; --muted queda como color de texto oficial. */
+  --color-muted: var(--track);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: var(--radius);
+  --radius-xl: 16px;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    scroll-behavior: smooth;
+    scrollbar-color: var(--line-strong) var(--surface);
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--brand-cyan) 40%, transparent);
+    color: var(--text);
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand-blue);
+    outline-offset: 2px;
+  }
+  input,
+  textarea,
+  select {
+    caret-color: var(--brand-blue);
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--surface);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border-radius: 999px;
+    border: 2px solid var(--surface);
+  }
+}
+
+/* Texto suelto sobre el fondo de ondas: el cambio de tinta en el umbral de luminancia se funde en 300 ms. */
+@utility pulse-ink {
+  transition-property: color, border-color, background-color;
+  transition-duration: 300ms;
+  transition-timing-function: var(--ease-out-expo);
+}
+
+/* Cifras: KPIs, puntajes, porcentajes y celdas numéricas. */
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/*
+ * Plus Jakarta Sans trae un espacio de palabra de ~0.17em (≈0.15em con el tracking negativo de los titulares):
+ * "Operación normal" o "Pago al día" se leían como palabras pegadas. Se compensa hasta ~0.24em.
+ * `word-spacing` hereda el valor ya calculado en px, por eso se fija en cada descendiente (y se respeta su tamaño).
+ * Las cifras en JetBrains Mono quedan fuera: su espacio monoespaciado ya mide 0.6em.
+ */
+@layer base {
+  .font-display,
+  .font-display * {
+    word-spacing: 0.07em;
+  }
+  .font-display .font-data,
+  .font-display .font-data * {
+    word-spacing: normal;
+  }
+}
+
+/* Escala tipográfica oficial */
+@utility type-h1 {
+  font-size: clamp(2.75rem, 6.4vw, 4rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+}
+@utility type-h2 {
+  font-size: clamp(2rem, 3.4vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+@utility type-h3 {
+  font-size: clamp(1.25rem, 1.6vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+@utility type-caption {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+/* Subrayado translúcido Signal Cyan detrás de la mitad inferior del texto. */
+@utility mark-cyan {
+  background-image: linear-gradient(
+    transparent 56%,
+    color-mix(in srgb, var(--brand-cyan) 35%, transparent) 56%,
+    color-mix(in srgb, var(--brand-cyan) 35%, transparent) 92%,
+    transparent 92%
+  );
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding-inline: 0.04em;
+}
+
+/* Entrada única del hero: visible por defecto, la animación parte del estado final. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.hero-rise {
+  animation: rise-in 900ms var(--ease-out-expo) both;
+  animation-delay: calc(var(--i, 0) * 90ms + 80ms);
+}
+
+/* Anillo de pulso de la "Última señal" */
+@keyframes signal-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+.signal-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: signal-ring 1800ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* ───────────── Sección 00 · Portada inmersiva ─────────────
+ * `--p` (0→1) lo escribe ImmersiveCover según el scroll; el fondo lo pinta TerrainGridBackground. */
+.cover-content {
+  opacity: calc(1 - var(--p, 0) * 1.4);
+  transform: translate3d(0, calc(var(--p, 0) * -40px), 0);
+}
+@keyframes scroll-cue {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, 4px, 0);
+  }
+}
+.cover-scroll-cue {
+  display: inline-block;
+  animation: scroll-cue 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .hero-rise,
+  .signal-ring,
+  .cover-scroll-cue {
+    animation: none;
+  }
+}
+
+/* ═════════════ Landing · Autopista 3D (ESCENA_3D_AUTOPISTA) ═════════════
+ * Todas las reglas cuelgan de .landing-root: /dashboard no las hereda.
+ * page.tsx reescribe estas variables en cada frame de scroll; aquí viven los valores de scroll 0. */
+.landing-root {
+  --ease-emil: cubic-bezier(0.22, 1, 0.36, 1);
+  --scroll-progress: 0;
+  --page-bg-top: #071230;
+  --page-bg-bottom: #101f50;
+  --scene-opacity: 1;
+  --fg-primary: #f8fafc;
+  --fg-secondary: #c5d3ea;
+  --fg-muted: #9fb3d6;
+  --accent-ink: #5ceeff;
+  --card-glass-bg: rgb(11 24 58 / 0.56);
+  --nav-glass-bg: rgb(7 18 48 / 0.55);
+  --glass-border: rgb(255 255 255 / 0.14);
+  --glass-specular: rgb(255 255 255 / 0.22);
+  --card-shadow: rgb(2 8 28 / 0.55);
+  --chip-bg: rgb(255 255 255 / 0.06);
+  color: var(--fg-primary);
+}
+.landing-root ::selection {
+  background: rgb(0 220 235 / 0.35);
+  color: inherit;
+}
+.landing-root :focus-visible {
+  outline: 2px solid #ffd000;
+  outline-offset: 3px;
+}
+
+.landing-bg {
+  background: linear-gradient(180deg, var(--page-bg-top) 0%, var(--page-bg-bottom) 100%);
+}
+/* Viñeta suave: se retira a medida que el fondo aclara. */
+.landing-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 90% at 30% 35%, transparent 55%, rgb(2 6 20 / 0.55) 100%);
+  opacity: calc(1 - var(--scroll-progress) * 2.2);
+}
+
+.scene-layer {
+  opacity: var(--scene-opacity);
+}
+
+/* Firma de marca según la tinta activa. */
+.landing-root[data-ink="light"] .ink-on-light,
+.landing-root[data-ink="dark"] .ink-on-dark {
+  display: none;
+}
+
+@utility type-hero {
+  font-size: clamp(2.4rem, 4.1vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+}
+
+/* En la capa components: las utilidades de Tailwind (hidden, sm:inline-flex…) siguen mandando. */
+@layer components {
+/* Pulsables: respuesta inmediata al presionar, solo propiedades de compositor. */
+.btn-press {
+  transition-property: transform, box-shadow, background-color, border-color, color;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-emil);
+}
+.btn-press:active {
+  transform: scale(0.975);
+}
+
+.btn-cyan,
+.btn-glass,
+.btn-yellow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  border-radius: 0.75rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn-cyan {
+  background: #00dceb;
+  color: #071230;
+  box-shadow:
+    0 10px 28px -6px rgb(0 220 235 / 0.55),
+    inset 0 1px 0 0 rgb(255 255 255 / 0.6);
+}
+.btn-glass {
+  border: 1px solid var(--glass-border, rgb(255 255 255 / 0.18));
+  background: rgb(255 255 255 / 0.07);
+  color: #f8fafc;
+  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.16);
+}
+.btn-yellow {
+  background: #ffd000;
+  color: #071230;
+  box-shadow:
+    0 10px 28px -10px rgb(161 92 7 / 0.55),
+    inset 0 1px 0 0 rgb(255 255 255 / 0.5);
+}
+
+.nav-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  border-radius: 0.625rem;
+  padding-inline: 0.875rem;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--fg-secondary);
+  transition:
+    color 200ms ease,
+    background-color 200ms ease;
+}
+
+.text-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration-line: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 5px;
+  transition:
+    text-decoration-color 200ms ease,
+    color 300ms var(--ease-emil);
+}
+
+.glass-card {
+  transition-property: transform, box-shadow, border-color, background-color, color;
+  transition-duration: 300ms;
+  transition-timing-function: var(--ease-emil);
+}
+
+.flow-track {
+  background: linear-gradient(90deg, transparent, rgb(0 220 235 / 0.55) 20%, rgb(0 220 235 / 0.55) 80%, transparent);
+}
+
+/* Hover solo con puntero fino: en táctil el "hover" llega con el toque y se queda pegado. */
+@media (hover: hover) and (pointer: fine) {
+  .btn-cyan:hover {
+    background: #33e5f2;
+    transform: translateY(-2px);
+    box-shadow:
+      0 14px 34px -6px rgb(0 220 235 / 0.7),
+      inset 0 1px 0 0 rgb(255 255 255 / 0.6);
+  }
+  .btn-glass:hover {
+    background: rgb(255 255 255 / 0.12);
+    border-color: rgb(0 220 235 / 0.45);
+  }
+  .btn-yellow:hover {
+    background: #ffd833;
+    transform: translateY(-2px);
+  }
+  .btn-cyan:hover:active,
+  .btn-yellow:hover:active {
+    transform: translateY(0) scale(0.975);
+  }
+  .nav-link:hover {
+    color: var(--fg-primary);
+    background: var(--chip-bg);
+  }
+  .text-link:hover {
+    text-decoration-color: currentColor;
+  }
+  .glass-card:hover {
+    transform: translateY(-4px);
+    border-color: rgb(0 220 235 / 0.45);
+  }
+}
+
+}
+
+/* Entrada única del hero: el panel se condensa desde el desenfoque mientras el coche entra con su resorte. */
+@keyframes glass-condense {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+    filter: blur(10px);
+  }
+}
+@keyframes glass-step-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+}
+.glass-enter {
+  animation: glass-condense 900ms var(--ease-emil) 120ms both;
+}
+.glass-step {
+  animation: glass-step-in 700ms var(--ease-emil) both;
+  animation-delay: calc(320ms + var(--i, 0) * 70ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-enter,
+  .glass-step {
+    animation: glass-fade 240ms ease both;
+  }
+  .btn-press:active,
+  .glass-card:hover,
+  .btn-cyan:hover,
+  .btn-yellow:hover {
+    transform: none;
+  }
+}
+@keyframes glass-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* La pista nace fuera de cuadro: solo se funden los bordes que tocan contenido (texto a la izquierda, sección siguiente abajo). */
+.scene-layer {
+  mask-image:
+    linear-gradient(90deg, transparent 0%, #000 14%),
+    linear-gradient(180deg, #000 88%, transparent 100%);
+  mask-composite: intersect;
+}
+@media (width >= 64rem) {
+  .scene-layer {
+    mask-image:
+      linear-gradient(90deg, transparent 0%, #000 22%),
+      linear-gradient(180deg, #000 86%, transparent 100%);
+  }
+}
+
+/* ═════════════ Landing · Ecosistema 3D (ESCENA_3D_ECOSISTEMA §6) ═════════════ */
+/* El diorama se funde por abajo con la rampa de scroll y se apaga a medida que el fondo aclara. */
+.ecosystem-layer {
+  opacity: var(--scene-opacity);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 80%, transparent 100%);
+}
+@media (width >= 64rem) {
+  .ecosystem-layer {
+    mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
+  }
+}
+.ecosystem-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 700ms var(--ease-emil);
+}
+.ecosystem-canvas[data-ready="true"] {
+  opacity: 1;
+}
+/* Velo de legibilidad: solo en escritorio, donde el texto se superpone al diorama. */
+.hero-scrim {
+  display: none;
+}
+@media (width >= 64rem) {
+  .hero-scrim {
+    display: block;
+    background: linear-gradient(90deg, rgb(7 18 48 / 0.95) 0%, rgb(7 18 48 / 0.7) 30%, transparent 52%);
+  }
+}
+.agent-card {
+  animation: glass-fade 700ms var(--ease-emil) 450ms backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ecosystem-canvas {
+    transition: none;
+  }
+}
+
+/* ═════════════ Portada editorial (PORTADA_EDITORIAL_PULSE §4) ═════════════
+ * Solo transform, opacity, clip-path y stroke-dashoffset. `both` = estado inicial desde el primer paint (SSR sin FOUC). */
+.hero-editorial {
+  --ease-hero: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hero-editorial :focus-visible {
+  outline: 2px solid #00dceb;
+  outline-offset: 3px;
+}
+
+@keyframes he-fade-down {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0);
+  }
+}
+@keyframes he-line-up {
+  from {
+    transform: translate3d(0, 105%, 0);
+  }
+}
+@keyframes he-rise-18 {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+}
+@keyframes he-rise-14 {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+}
+@keyframes he-rise-16 {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+}
+@keyframes he-draw {
+  from {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+}
+/* Ventana recortada del marco: mismo número de vértices en ambos extremos → interpolación nativa.
+ * El corte "sube" desde el borde inferior y descubre el video de fondo que corre detrás del marco. */
+@keyframes he-window-mobile {
+  from {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 72% 100%, 58% 100%, 0 100%);
+  }
+}
+@keyframes he-window-desktop {
+  from {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 73% 100%, 73% 100%, 42% 100%, 42% 100%, 0 100%);
+  }
+}
+
+.he-nav {
+  animation: he-fade-down 650ms var(--ease-hero) both;
+}
+.he-line {
+  animation: he-line-up 700ms var(--ease-hero) both;
+}
+.he-sub {
+  animation: he-rise-18 600ms var(--ease-hero) 1000ms both;
+}
+.he-cta {
+  animation: he-rise-14 500ms var(--ease-hero) both;
+}
+.he-pill {
+  animation: he-rise-16 500ms var(--ease-hero) both;
+}
+.he-stroke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: he-draw 1200ms var(--ease-hero) both;
+}
+/* Panel navy del marco. Móvil/tablet: ventana inferior a todo el ancho con un escalón.
+ * Escritorio: ventana inferior derecha escalonada (mismos puntos que los trazos cian del SVG). */
+.he-frame {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 13.5rem), 72% calc(100% - 13.5rem), 58% calc(100% - 11rem), 0 calc(100% - 11rem));
+  animation: he-window-mobile 1100ms var(--ease-hero) 450ms both;
+}
+@media (width >= 64rem) {
+  .he-frame {
+    clip-path: polygon(0 0, 100% 0, 100% 15%, 73% 39%, 73% 47%, 42% 75%, 42% 100%, 0 100%);
+    animation-name: he-window-desktop;
+  }
+}
+
+/* Titular · fase 1: "Anticipa el riesgo." llega desde la izquierda y se enfoca (0–450 ms). */
+@keyframes he-lead-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-28px, 0, 0);
+    filter: blur(4px);
+  }
+}
+.he-lead {
+  animation: he-lead-in 450ms var(--ease-hero) both;
+}
+
+/* Video de fondo: entra con escala 0.97 → 1 mientras el corte de la ventana lo descubre. */
+@keyframes he-video-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.he-video {
+  animation: he-video-in 1100ms var(--ease-hero) 250ms both;
+}
+
+/* Titular · fase 2, máquina de escribir 100 % CSS (HeroTypewriter.tsx). Mismo reloj que `.he-lead`.
+ * Cada letra está oculta (visibility) hasta su `--tw-at`; ocupa su sitio desde el primer paint → CLS = 0.
+ * El cursor es un ::after absoluto de la letra recién escrita, visible solo durante su turno (`--tw-dur`). */
+@keyframes tw-type {
+  from,
+  to {
+    visibility: hidden;
+  }
+}
+@keyframes tw-caret-on {
+  from,
+  to {
+    visibility: visible;
+  }
+}
+@keyframes tw-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.tw-char {
+  position: relative;
+  animation: tw-type 1ms steps(1) var(--tw-at, 0ms) backwards;
+}
+.tw-char::after,
+.tw-first::before {
+  content: "";
+  position: absolute;
+  top: 0.12em;
+  bottom: 0.06em;
+  width: 0.06em;
+  border-radius: 1px;
+  background: #ffd000;
+  pointer-events: none;
+  visibility: hidden;
+}
+.tw-char::after {
+  left: 100%;
+  margin-left: 0.04em;
+  animation:
+    tw-caret-on var(--tw-dur, 0ms) steps(1) var(--tw-at, 0ms),
+    tw-blink 1060ms steps(1) var(--tw-at, 0ms) infinite;
+}
+/* Antes de la primera letra, el cursor espera en el inicio de la línea mientras se asienta la fase 1. */
+.tw-first::before {
+  left: 0;
+  animation:
+    tw-caret-on calc(var(--tw-at, 0ms) - 220ms) steps(1) 220ms,
+    tw-blink 1060ms steps(1) 220ms infinite;
+}
+
+/* Presión: respuesta inmediata, solo compositor. */
+.he-press {
+  transition-property: transform, background-color, border-color;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-hero, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.he-press:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .he-nav,
+  .he-line,
+  .he-sub,
+  .he-cta,
+  .he-pill,
+  .he-stroke,
+  .he-frame,
+  .he-video,
+  .he-lead {
+    animation: none;
+  }
+  .tw-char {
+    animation: none;
+  }
+  .tw-char::after,
+  .tw-first::before {
+    display: none;
+  }
+  .he-press:active {
+    transform: none;
+  }
+}
+
+/* Capacidades: la descripción aparece sin animar alto (solo opacity + transform). */
+@keyframes cap-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.cap-reveal:not([hidden]) {
+  animation: cap-reveal 200ms var(--ease-out-expo);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cap-reveal:not([hidden]) {
+    animation: fade-only 150ms ease;
+  }
+  @keyframes fade-only {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* ═════════════ Haces de luz sobre Midnight Navy (AuroraBeams.tsx) ══════════════
+ * Cintas desenfocadas en Signal Blue → Cyan Telemetry. El desenfoque es estático y solo se anima `transform`,
+ * así cada haz es una capa del compositor rasterizada una vez y su deriva cuesta cero repintados (60 FPS).
+ * La trayectoria de cada haz viene de sus variables; `alternate` la recorre de ida y vuelta sin saltos. */
+.aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.aurora--hero {
+  animation: aurora-in 1800ms cubic-bezier(0.22, 1, 0.36, 1) 900ms both;
+}
+.aurora__beam {
+  position: absolute;
+  display: block;
+  border-radius: 9999px;
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: aurora-drift var(--dur, 20s) ease-in-out var(--delay, 0s) infinite alternate both;
+}
+@keyframes aurora-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes aurora-drift {
+  from {
+    transform: translate3d(var(--x0, 0), var(--y0, 0), 0) rotate(var(--r0, 0deg)) scale(var(--s0, 1));
+  }
+  to {
+    transform: translate3d(var(--x1, 0), var(--y1, 0), 0) rotate(var(--r1, 0deg)) scale(var(--s1, 1));
+  }
+}
+
+/* Portada: los haces cruzan la zona alta vacía y se pierden bajo el titular; el clip-path del marco los corta en la diagonal. */
+.aurora--hero .aurora__beam--a {
+  left: -28%;
+  top: 14%;
+  width: 104%;
+  height: 17%;
+  background: linear-gradient(90deg, transparent 4%, rgb(0 105 217 / 0.6) 40%, rgb(0 220 235 / 0.28) 72%, transparent 96%);
+  filter: blur(30px);
+  --dur: 23s;
+  --x0: -4%;
+  --y0: 0%;
+  --r0: -16deg;
+  --x1: 8%;
+  --y1: 14%;
+  --r1: -9deg;
+  --s1: 1.08;
+}
+.aurora--hero .aurora__beam--b {
+  left: -12%;
+  top: 6%;
+  width: 86%;
+  height: 5%;
+  background: linear-gradient(90deg, transparent 6%, rgb(0 220 235 / 0.42) 48%, rgb(0 105 217 / 0.24) 78%, transparent 96%);
+  filter: blur(12px);
+  --dur: 17s;
+  --delay: -6s;
+  --x0: 6%;
+  --y0: 6%;
+  --r0: -24deg;
+  --x1: -6%;
+  --y1: 22%;
+  --r1: -17deg;
+}
+.aurora--hero .aurora__beam--c {
+  left: -20%;
+  bottom: -26%;
+  width: 72%;
+  height: 62%;
+  background: radial-gradient(closest-side, rgb(0 105 217 / 0.34), transparent);
+  filter: blur(30px);
+  --dur: 27s;
+  --delay: -11s;
+  --x0: 0%;
+  --y0: 4%;
+  --x1: 14%;
+  --y1: -8%;
+  --s1: 1.12;
+}
+
+/* Banner de cierre: el haz principal entra por la derecha detrás de las métricas; el cian barre la base. */
+.aurora--banner .aurora__beam--a {
+  right: -24%;
+  top: -34%;
+  width: 92%;
+  height: 46%;
+  background: linear-gradient(90deg, transparent 4%, rgb(0 105 217 / 0.55) 45%, rgb(0 220 235 / 0.24) 75%, transparent 96%);
+  filter: blur(34px);
+  --dur: 21s;
+  --x0: 4%;
+  --y0: 0%;
+  --r0: -12deg;
+  --x1: -10%;
+  --y1: 12%;
+  --r1: -5deg;
+  --s1: 1.06;
+}
+.aurora--banner .aurora__beam--b {
+  left: -14%;
+  bottom: -18%;
+  width: 78%;
+  height: 14%;
+  background: linear-gradient(90deg, transparent 6%, rgb(0 220 235 / 0.36) 50%, rgb(0 105 217 / 0.24) 78%, transparent 96%);
+  filter: blur(14px);
+  --dur: 16s;
+  --delay: -5s;
+  --x0: -4%;
+  --y0: 0%;
+  --r0: -8deg;
+  --x1: 10%;
+  --y1: -18%;
+  --r1: -14deg;
+}
+.aurora--banner .aurora__beam--c {
+  left: 18%;
+  top: -40%;
+  width: 46%;
+  height: 90%;
+  background: radial-gradient(closest-side, rgb(0 105 217 / 0.26), transparent);
+  filter: blur(30px);
+  --dur: 25s;
+  --delay: -9s;
+  --x0: -6%;
+  --y0: 0%;
+  --x1: 8%;
+  --y1: 10%;
+  --s1: 1.1;
+}
+
+/* ═════════════ Movilidad del vehículo: trazado al entrar en pantalla ═════════════
+ * Orden: la curva avanza → el desvío aparece cuando la línea lo alcanza → llega la última señal → empieza el pulso. */
+.mc {
+  --mc-ease: cubic-bezier(0.33, 1, 0.68, 1);
+}
+.mc-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 1500ms var(--mc-ease);
+}
+.mc-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    opacity 300ms ease,
+    transform 450ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.mc-node--mid {
+  transition-delay: 820ms;
+}
+.mc-node--last {
+  transition-delay: 1380ms;
+}
+.mc-gap,
+.mc-label {
+  transition: opacity 400ms ease 1550ms;
+}
+.mc[data-reveal="pending"] .mc-line {
+  stroke-dashoffset: 1;
+}
+.mc[data-reveal="pending"] .mc-node {
+  opacity: 0;
+  transform: scale(0.5);
+}
+.mc[data-reveal="pending"] :is(.mc-gap, .mc-label) {
+  opacity: 0;
+}
+.mc-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+.mc[data-reveal="in"] .mc-pulse {
+  animation: mc-pulse 2400ms cubic-bezier(0.22, 1, 0.36, 1) 1800ms infinite;
+}
+@keyframes mc-pulse {
+  0% {
+    opacity: 0.5;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+/* ═════════════ Coreografía de entrada al hacer scroll (ScrollReveal.tsx) ═════════════
+ * `.sr` emerge desde abajo (24 px + escala 0.985), `.sr-scale` (gráficos, mini-visualizaciones) escala 0.97 → 1.
+ * 500 ms · cubic-bezier(0.22, 1, 0.36, 1) · retraso `--sr-d` (helper revealDelay: 80 ms por paso).
+ * El estado oculto solo existe con JS activo (`data-sr="on"`) y sin movimiento reducido:
+ * con `prefers-reduced-motion: reduce` todo está visible desde el inicio, sin esperar. */
+.sr,
+.sr-scale {
+  --sr-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    opacity 500ms var(--sr-ease) var(--sr-d, 0ms),
+    transform 500ms var(--sr-ease) var(--sr-d, 0ms);
+}
+.sr-scale {
+  transform-origin: 50% 60%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-sr="on"] .sr:not([data-sr-in]) {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(0.985);
+  }
+  [data-sr="on"] .sr-scale:not([data-sr-in]) {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  /* Trazado de las mini-visualizaciones de Tecnología al entrar su tarjeta. */
+  [data-sr="on"] .sr-scale:not([data-sr-in]) .tx-grow {
+    transform: scaleX(0);
+  }
+  [data-sr="on"] .sr-scale:not([data-sr-in]) .tx-radar-ring {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  [data-sr="on"] .sr-scale:not([data-sr-in]) .tx-check {
+    opacity: 0;
+    transform: translate3d(-6px, 0, 0);
+  }
+}
+/* Telemetría en mapa urbano (GpsCycleMap.tsx).
+ * La pose del auto la escribe rAF; aquí solo viven los estados por tramo. */
+.gm-tone {
+  transition:
+    fill 300ms ease,
+    stroke 300ms ease,
+    background-color 300ms ease,
+    color 300ms ease,
+    box-shadow 300ms ease;
+}
+.gm-hud {
+  transition: border-color 300ms ease;
+}
+/* En móvil el mapa mide ~330 px: el auto crece para seguir legible (escala desde su centro). */
+@media (max-width: 639px) {
+  .gm-car {
+    transform: scale(1.7);
+  }
+}
+.gm-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gm-pulse 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.gm-pulse[data-fast="true"] {
+  animation-duration: 1.05s;
+}
+@keyframes gm-pulse {
+  from {
+    transform: scale(0.75);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(2.3);
+    opacity: 0;
+  }
+}
+.gm-dot {
+  animation: gm-dot 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@keyframes gm-dot {
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+.gm-zone-fill {
+  fill-opacity: 0.06;
+  transition: fill-opacity 400ms ease;
+}
+.gm-zone[data-on="true"] .gm-zone-fill {
+  fill-opacity: 0.16;
+}
+.gm-zone-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.gm-zone[data-on="true"] .gm-zone-ring {
+  animation: gm-spin 14s linear infinite;
+}
+@keyframes gm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.gm-brake {
+  opacity: 0.15;
+  transition: opacity 300ms ease;
+}
+.gm-brake[data-on="true"] {
+  opacity: 0.9;
+}
+.tx-grow {
+  transform-origin: left center;
+  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--sr-d, 0ms) + 200ms);
+}
+.tx-check {
+  transition:
+    opacity 400ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--sr-d, 0ms) + var(--tx-i, 0) * 90ms + 250ms),
+    transform 400ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--sr-d, 0ms) + var(--tx-i, 0) * 90ms + 250ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora--hero,
+  .aurora__beam,
+  .mc[data-reveal="in"] .mc-pulse {
+    animation: none;
+  }
+  .mc-line,
+  .mc-node,
+  .mc-gap,
+  .mc-label {
+    transition: none;
+  }
+  .mc[data-reveal="pending"] .mc-line {
+    stroke-dashoffset: 0;
+  }
+  .mc[data-reveal="pending"] .mc-node,
+  .mc[data-reveal="pending"] :is(.mc-gap, .mc-label) {
+    opacity: 1;
+    transform: none;
+  }
+  .sr,
+  .sr-scale,
+  .tx-grow,
+  .tx-check {
+    transition: none;
+  }
+  .gm-pulse,
+  .gm-dot,
+  .gm-zone[data-on="true"] .gm-zone-ring {
+    animation: none;
+  }
+  .gm-pulse {
+    opacity: 0.45;
+  }
+}
+
+/* ═════════════ Evidencia sobre Midnight Navy (SolutionSection.tsx) ═════════════
+ * Trama de puntos cian + haz de luz en la esquina superior derecha. Capas estáticas: no se animan. */
+.ev-grid {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(rgb(0 220 235 / 0.16) 1px, transparent 1.4px),
+    linear-gradient(rgb(0 220 235 / 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(0 220 235 / 0.08) 1px, transparent 1px);
+  background-size:
+    24px 24px,
+    96px 96px,
+    96px 96px;
+  mask-image: radial-gradient(ellipse 90% 80% at 70% 20%, #000 30%, transparent 85%);
+}
+.ev-beam {
+  position: absolute;
+  z-index: -1;
+  top: -30%;
+  right: -18%;
+  width: 70%;
+  height: 90%;
+  pointer-events: none;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgb(0 105 217 / 0.55), rgb(0 220 235 / 0.18) 55%, transparent);
+  filter: blur(40px);
+  transform: rotate(-18deg);
+}
+/* Punto "en vivo": anillo que se expande y se desvanece. */
+.ev-live::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  animation: ev-live 2200ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@keyframes ev-live {
+  from {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+/* Lectura del gráfico: entra al cambiar de capacidad (se re-monta por `key`). */
+.ev-reading {
+  animation: ev-reading 260ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+@keyframes ev-reading {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+    filter: blur(2px);
+  }
+}
+/* Anillo de enfoque del gráfico de movilidad (capacidad seleccionada). */
+.mc-focus {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 200ms ease,
+    transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.mc-focus[data-on="true"] {
+  opacity: 1;
+  transform: scale(1);
+}
+.mc[data-reveal="pending"] .mc-focus {
+  opacity: 0;
+}
+
+/* ═════════════ Cinta de telemetría (TelemetryRibbon.tsx) ═════════════ */
+.tr-track {
+  animation: tr-scroll 36s linear infinite;
+}
+.tr:hover .tr-track {
+  animation-play-state: paused;
+}
+@keyframes tr-scroll {
+  to {
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ev-live::after,
+  .tr-track {
+    animation: none;
+  }
+  .ev-reading {
+    animation: fade-only 150ms ease;
+  }
+  .tr {
+    flex-wrap: wrap;
+  }
+  .tr-track[aria-hidden="true"] {
+    display: none;
+  }
+  .mc-focus {
+    transition: opacity 200ms ease;
+  }
+}
+
+/* ═════════════ Solución · Tecnología · Impacto (PULIDO_SOLUCION_TECNOLOGIA_IMPACTO.md) ═════════════
+ * Curva única de estado: cubic-bezier(0.22, 1, 0.36, 1). Solo opacity/transform/color. */
+.px-swap {
+  animation: px-swap 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes px-swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* Overlays del gráfico de movilidad según el módulo activo (01/02/03). */
+.mc-mode {
+  opacity: 0;
+  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mc-mode[data-on="true"] {
+  opacity: 1;
+}
+.mc[data-reveal="pending"] .mc-mode,
+.mc[data-reveal="pending"] .mc-window {
+  opacity: 0;
+}
+.mc-window {
+  transition: opacity 400ms ease 1500ms;
+}
+/* Radar de telemetría (Tecnología · Card 1). */
+.tx-radar-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    opacity 240ms ease,
+    stroke 240ms ease,
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--sr-d, 0ms) + var(--tx-i, 0) * 90ms + 150ms);
+}
+.tx-radar-sweep {
+  transform-box: view-box;
+  transform-origin: 60px 60px;
+  animation: tx-sweep 4s linear infinite;
+}
+.tx-radar[data-mode="fault"] .tx-radar-sweep {
+  animation-play-state: paused;
+  opacity: 0.15;
+}
+@keyframes tx-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Umbral móvil (Tecnología · Card 2): solo transform. */
+.tx-threshold {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Blip del vehículo en el radar (caída real): pulso suave, solo transform + opacity. */
+.tx-blip {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tx-blip 2200ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@keyframes tx-blip {
+  from {
+    opacity: 0.9;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+/* Flujo del motor (Tecnología · cabecera): un pulso baja 01 → 02 → 03 y cada nodo se enciende al llegar.
+   Ciclo de 5 s: segmento 1 (0–2 s), segmento 2 (2–4 s), 1 s de reposo. Solo transform + opacity. */
+.tx-flow-run {
+  opacity: 0;
+  animation: tx-flow-run 5s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  animation-delay: calc(var(--tx-i, 0) * 2s);
+}
+@keyframes tx-flow-run {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  4%,
+  36% {
+    opacity: 1;
+  }
+  40%,
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+.tx-flow-node {
+  opacity: 0;
+  animation: tx-flow-node 5s ease-out infinite;
+  animation-delay: calc(var(--tx-i, 0) * 2s);
+}
+@keyframes tx-flow-node {
+  0% {
+    opacity: 0.9;
+  }
+  22%,
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tx-flow-run,
+  .tx-flow-node {
+    animation: none;
+    opacity: 0;
+  }
+}
+/* Slider accesible con pulgar grande sobre Midnight Navy. */
+.tx-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  height: 32px;
+  cursor: pointer;
+}
+.tx-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.18);
+}
+.tx-range::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.18);
+}
+.tx-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid #00dceb;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+}
+.tx-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid #00dceb;
+}
+.tx-range:focus-visible {
+  outline: none;
+}
+.tx-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgb(0 220 235 / 0.45);
+}
+.tx-range:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px rgb(0 220 235 / 0.45);
+}
+@media (prefers-reduced-motion: reduce) {
+  .px-swap {
+    animation: fade-only 150ms ease;
+  }
+  .tx-radar-sweep {
+    animation: none;
+  }
+  .tx-threshold {
+    transition: none;
+  }
+  .tx-blip {
+    animation: none;
+  }
+  .mc-window {
+    transition: none;
+  }
+}
+
+/* ═════════════ Navegación única + ejes (FloatingNav.tsx, AxisNav.tsx, TelemetryRibbon.tsx) ═════════════
+ * Solo transform + opacity, ≤ 300 ms, ease-out. */
+.tr {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.nav-underline {
+  transform-origin: left center;
+  transition:
+    transform 200ms ease-out,
+    opacity 200ms ease-out;
+}
+.nav-chips {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.nav-chips::-webkit-scrollbar {
+  display: none;
+}
+/* Tarjetas de ejes: el borde cian vive en una capa propia que solo cambia de opacidad. */
+.axis-card::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1.5px solid #00dceb;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease-out;
+}
+@media (hover: hover) {
+  .axis-card:hover::after {
+    opacity: 1;
+  }
+}
+.axis-card:focus-visible::after {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-underline {
+    transition: opacity 150ms ease-out;
+  }
+  .axis-card::after {
+    transition: none;
+  }
+}
+
+/* ═════════════ Lienzo editorial claro (page.tsx <main>) ═════════════
+ * Capa 1: retícula de puntos cada 24 px + líneas arquitectónicas cada 96 px en #DCE4EF al 50 %.
+ * Capa 2: resplandores ambientales (cian 8 % · azul 6 %) detrás de las secciones centrales.
+ * Todo estático: gradientes CSS, sin blur ni animación (cero coste de composición al hacer scroll). */
+.px-canvas {
+  position: relative;
+  isolation: isolate;
+  background-color: #f4f7fb;
+}
+.px-canvas::before,
+.px-canvas::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.px-canvas::before {
+  background-image:
+    radial-gradient(circle at 1px 1px, rgb(220 228 239 / 0.5) 1px, transparent 1.5px),
+    linear-gradient(to right, rgb(220 228 239 / 0.5) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(220 228 239 / 0.5) 1px, transparent 1px);
+  background-size:
+    24px 24px,
+    96px 96px,
+    96px 96px;
+  background-position: center top;
+  /* La retícula se desvanece en los bordes: textura, no cuadrícula de cuaderno. */
+  mask-image: radial-gradient(ellipse 85% 70% at 50% 45%, #000 40%, transparent 100%);
+}
+.px-canvas::after {
+  background:
+    radial-gradient(ellipse 48% 22% at 22% 30%, rgb(0 220 235 / 0.08), transparent 70%),
+    radial-gradient(ellipse 52% 24% at 82% 56%, rgb(0 105 217 / 0.06), transparent 70%),
+    radial-gradient(ellipse 40% 18% at 30% 84%, rgb(0 220 235 / 0.06), transparent 70%);
+}
+
+/* Tarjetas blancas sobre el lienzo: borde nítido, reflejo superior, sombra tintada en navy.
+ * La elevación usa `translate` (propiedad independiente de `transform`) para no chocar con la
+ * entrada de RevealList, que anima `transform`. */
+.px-card {
+  border: 1px solid #dce4ef;
+  background-color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 14px 34px -12px rgb(16 31 80 / 0.09);
+  transition:
+    translate 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    scale 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Tarjeta + entrada: `.sr` anima transform/opacity; la elevación y la presión usan translate/scale. */
+.px-card.sr,
+.px-card.sr-scale {
+  transition:
+    opacity 500ms var(--sr-ease) var(--sr-d, 0ms),
+    transform 500ms var(--sr-ease) var(--sr-d, 0ms),
+    translate 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    scale 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Presión de resorte en tarjetas-enlace: responde al instante y vuelve con la curva de salida. */
+.px-press:active {
+  scale: 0.98;
+}
+@media (hover: hover) and (pointer: fine) {
+  .px-card--lift:hover {
+    translate: 0 -2px;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      0 20px 40px -14px rgb(16 31 80 / 0.14);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .px-card--lift:hover {
+    translate: none;
+  }
+  .px-press:active {
+    scale: none;
+  }
+}
+
+/* ── Solución · pasos con íconos editoriales ─────────────────────────────────────────────
+   Reposo: trazo navy, acentos atenuados. Hover (solo puntero fino): trazo #0069D9 + brillo cian.
+   Activo: trazo blanco y acentos cian/amarillo a plena intensidad con halo cian. */
+.step-card {
+  --step-tile: #f4f7fb;
+}
+.step-card[data-on="true"] {
+  --step-tile: #17285e;
+}
+.step-icon {
+  color: #101f50;
+  transition:
+    color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.step-accent {
+  opacity: 0.55;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.step-card[data-on="true"] .step-icon {
+  color: #ffffff;
+  filter: drop-shadow(0 0 6px rgb(0 220 235 / 0.55));
+}
+.step-card[data-on="true"] .step-accent {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .step-card[data-on="false"]:hover .step-icon {
+    color: #0069d9;
+    filter: drop-shadow(0 0 5px rgb(0 105 217 / 0.35));
+  }
+  .step-card:hover .step-accent {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step-accent {
+    transition: opacity 150ms ease;
+  }
+  .step-card:hover .step-accent {
+    transform: none;
+  }
+}
+
+/* Pantalla de acceso del panel: entrada escalonada de las 4 tarjetas, una sola vez. */
+@keyframes gate-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.gate-card {
+  /* backwards: tras la entrada, el transform vuelve a ser libre para el hover. */
+  animation: gate-card-in 360ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  transition:
+    transform 240ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 200ms ease,
+    box-shadow 240ms ease;
+}
+.gate-card .gate-notch-line {
+  stroke: #dce4ef;
+  transition: stroke 200ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gate-card:hover {
+    transform: translateY(-4px);
+    border-color: rgb(0 220 235 / 0.75);
+    box-shadow: 0 18px 32px -22px rgb(16 31 80 / 0.45);
+  }
+  .gate-card:hover .gate-notch-line {
+    stroke: rgb(0 220 235 / 0.75);
+  }
+}
+
+/* Textura de puntos muy tenue sobre el fondo claro de la pantalla de acceso. */
+.gate-dots {
+  background-color: #f4f7fb;
+  background-image: radial-gradient(rgb(16 31 80 / 0.075) 1px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+
+/* Haz de luz que recorre lentamente el bloque navy. Solo transform y opacidad. */
+@keyframes gate-beam {
+  0% {
+    transform: translate3d(-35%, 0, 0) rotate(-14deg);
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(35%, 0, 0) rotate(-14deg);
+    opacity: 0.55;
+  }
+}
+.gate-beam {
+  transform: rotate(-14deg);
+  animation: gate-beam 14s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gate-card {
+    animation-name: gate-card-fade;
+    animation-duration: 200ms;
+  }
+  .gate-beam {
+    animation: none;
+  }
+  .gate-card:hover {
+    transform: none;
+  }
+  @keyframes gate-card-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

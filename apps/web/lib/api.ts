@@ -302,9 +302,31 @@ export interface ListaCuotas {
   items: CuotaEnRiesgo[];
 }
 
-/** Toda la corrida (el reto son 702 cuotas): los filtros se aplican en el panel. */
-export const getCuotas = (runId?: number) =>
-  request<ListaCuotas>(`/alertas/cuotas?limite=1000${runId === undefined ? "" : `&run_id=${encodeURIComponent(runId)}`}`);
+export interface FiltroCuotas {
+  runId?: number;
+  soloAlDia?: boolean;
+  soloTop?: boolean;
+  /** YYYY-MM-DD: solo las que vencen ese día. */
+  dia?: string | null;
+  buscar?: string;
+  limite?: number;
+  offset?: number;
+}
+
+/** Una página de cuotas, filtrada en el servidor. Los totales y `por_dia` son de toda la corrida. */
+export function getCuotas(f: FiltroCuotas = {}) {
+  const p = new URLSearchParams({ limite: String(f.limite ?? 50), offset: String(f.offset ?? 0) });
+  if (f.runId !== undefined) p.set("run_id", String(f.runId));
+  if (f.soloAlDia) p.set("solo_al_dia", "true");
+  if (f.soloTop) p.set("solo_priorizadas", "true");
+  if (f.dia) {
+    p.set("desde", f.dia);
+    p.set("hasta", f.dia);
+  }
+  const q = f.buscar?.trim();
+  if (q) p.set("buscar", q.slice(0, 20));
+  return request<ListaCuotas>(`/alertas/cuotas?${p}`);
+}
 
 const contractPath = (clientCode: string) => `/web/contract-alerts/${encodeURIComponent(clientCode)}`;
 

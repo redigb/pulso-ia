@@ -1,11 +1,12 @@
 "use client";
 
-import { Fragment, type KeyboardEvent } from "react";
+import { Fragment, useState, type KeyboardEvent } from "react";
 import { ArrowDown, ArrowUp, ChevronRight, Search } from "lucide-react";
 import type { LegoPolicyConfig, RankedContract } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 import { GpsBadge, RiskPill, StatusText } from "./labels";
-import { asProbability, riskLevel, signedPct } from "./presenters";
+import { Paginador, POR_PAGINA_INICIAL } from "./Paginador";
+import { asProbability, RISK_META, riskLevel, signedPct, type RiskLevel } from "./presenters";
 
 export type AlertFilter = "todos" | "top" | "sin_senal" | "acuerdo" | "soporte";
 
@@ -38,12 +39,21 @@ export function matchesFilter(r: RankedContract, filter: AlertFilter) {
 /** Risk Intelligence: ranking completo con filtros, búsqueda y corte de capacidad. */
 export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter, onQuery, onSelect }: Props) {
   const topPct = policy.capacidadTopPct;
+  const [nivel, setNivel] = useState<RiskLevel | "todos">("todos");
+  const [porPagina, setPorPagina] = useState(POR_PAGINA_INICIAL);
+  // La página vuelve a 1 cuando cambia cualquier filtro (se guarda junto a la clave de filtros).
+  const [pag, setPag] = useState({ clave: "", n: 0 });
   const q = query.trim().toLowerCase();
-  const rows = ranked.filter(
+  const filtrados = ranked.filter(
     (r) =>
       matchesFilter(r, filter) &&
+      (nivel === "todos" || riskLevel(r) === nivel) &&
       (!q || r.contract.contractId.toLowerCase().includes(q) || r.contract.unitId.toLowerCase().includes(q)),
   );
+  const clave = `${filter}|${nivel}|${q}|${porPagina}`;
+  const ultima = Math.max(0, Math.ceil(filtrados.length / porPagina) - 1);
+  const pagina = pag.clave === clave ? Math.min(pag.n, ultima) : 0;
+  const rows = filtrados.slice(pagina * porPagina, (pagina + 1) * porPagina);
   const lastTopRank = ranked.filter((r) => r.inTop).length;
 
   const filters: { id: AlertFilter; label: string }[] = [
@@ -64,6 +74,7 @@ export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter
   const reset = () => {
     onFilter("todos");
     onQuery("");
+    setNivel("todos");
   };
 
   return (
@@ -74,7 +85,7 @@ export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter
             Ranking de riesgo
           </h2>
           <p className="tabular text-[13px] text-ink-muted" aria-live="polite">
-            {rows.length} de {ranked.length} contratos
+            {filtrados.length} de {ranked.length} contratos
           </p>
         </div>
 
@@ -100,7 +111,23 @@ export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter
             ))}
           </div>
 
-          <label className="relative block xl:w-72">
+          <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-[13px] text-ink-muted">
+            Nivel
+            <select
+              value={nivel}
+              onChange={(e) => setNivel(e.target.value as RiskLevel | "todos")}
+              className="min-h-[44px] rounded-[8px] border border-line bg-white px-2 text-[14px] font-medium text-ink focus-visible:border-brand-blue"
+            >
+              <option value="todos">Todos</option>
+              {(Object.keys(RISK_META) as RiskLevel[]).map((l) => (
+                <option key={l} value={l}>
+                  {RISK_META[l].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="relative block min-w-[220px] flex-1 xl:w-72 xl:flex-none">
             <span className="sr-only">Buscar por contrato o unidad</span>
             <Search
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted"
@@ -114,6 +141,7 @@ export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter
               className="min-h-[44px] w-full rounded-[8px] border border-line bg-white pr-3 pl-9 text-[14px] text-ink placeholder:text-ink-muted focus-visible:border-brand-blue"
             />
           </label>
+          </div>
         </div>
       </div>
 
@@ -265,6 +293,14 @@ export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter
               );
             })}
           </ul>
+          <Paginador
+            etiqueta="Páginas del ranking"
+            pagina={pagina}
+            porPagina={porPagina}
+            total={filtrados.length}
+            onPagina={(n) => setPag({ clave, n })}
+            onPorPagina={setPorPagina}
+          />
         </>
       )}
     </section>

@@ -1,8 +1,9 @@
-import type { KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { ChevronRight } from "lucide-react";
 import type { LegoPolicyConfig, RankedContract } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 import { RiskPill } from "./labels";
+import { Paginador, POR_PAGINA_INICIAL } from "./Paginador";
 import { actionOf, riskLevel, signalOf } from "./presenters";
 
 type Props = {
@@ -24,7 +25,15 @@ export function PriorityTable({
   onSelect,
   onSeeAll,
 }: Props) {
-  const rows = ranked.slice(0, limit);
+  // Listas largas (p. ej. los priorizados en el Policy Lab) se paginan; las cortas se muestran enteras.
+  const visibles = ranked.slice(0, limit);
+  const paginar = visibles.length > POR_PAGINA_INICIAL;
+  const [porPagina, setPorPagina] = useState(POR_PAGINA_INICIAL);
+  const [pag, setPag] = useState({ clave: "", n: 0 });
+  const clave = `${visibles.length}|${porPagina}`;
+  const ultima = Math.max(0, Math.ceil(visibles.length / porPagina) - 1);
+  const pagina = pag.clave === clave ? Math.min(pag.n, ultima) : 0;
+  const rows = paginar ? visibles.slice(pagina * porPagina, (pagina + 1) * porPagina) : visibles;
   const prioritized = ranked.filter((r) => r.inTop);
   const open = prioritized.filter((r) => r.contract.workflowStatus === "PENDIENTE").length;
 
@@ -132,6 +141,16 @@ export function PriorityTable({
         })}
       </ul>
 
+      {paginar && (
+        <Paginador
+          etiqueta={`Páginas de ${title.toLowerCase()}`}
+          pagina={pagina}
+          porPagina={porPagina}
+          total={visibles.length}
+          onPagina={(n) => setPag({ clave, n })}
+          onPorPagina={setPorPagina}
+        />
+      )}
       <footer className="flex items-center justify-between gap-3 border-t border-line px-5 py-2">
         <p className="tabular text-[13px] text-ink-muted">
           Mostrando {rows.length} de {ranked.length} · {prioritized.length} priorizados

@@ -59,7 +59,7 @@ with TestClient(app) as cl:
     check(d["fuente"] == "local" and "Riesgo" in d["respuesta"], "sin clave responde la explicación local", d["respuesta"])
     enviados = json.dumps(d["datos_enviados"], ensure_ascii=False)
     check(not PROHIBIDO.search(enviados), "la evidencia no trae código de cliente, placa ni zona", enviados)
-    check({"riesgo_contrato", "variables_que_mas_pesan", "ultimas_cuotas", "gps_28_dias_antes_del_corte"}
+    check({"riesgo_contrato", "variables_que_mas_pesan", "ultimas_cuotas", "gps_ultimos_28_dias"}
           <= set(d["datos_enviados"]), "la evidencia trae riesgo, variables, cuotas y GPS")
 
     r = cl.post(f"/asistente/contratos/{contrato}",

@@ -67,51 +67,55 @@ export function AsistenteIA({ clientCode }: { clientCode: string }) {
   };
 
   return (
-    <section aria-labelledby="asistente-title" className="rounded-[12px] border border-line bg-white p-5">
+    <section
+      aria-labelledby="asistente-title"
+      className="rounded-[12px] border-2 border-brand-blue/30 bg-linear-to-b from-blue-soft to-white p-5 shadow-sm"
+    >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="asistente-title" className="flex items-center gap-2 text-[17px] font-semibold text-ink">
-          <Sparkles className="size-[18px] text-brand-blue" aria-hidden="true" />
-          Pregúntale al asistente
+          <span className="flex size-8 items-center justify-center rounded-[8px] bg-brand-blue text-white">
+            <Sparkles className="size-[18px]" aria-hidden="true" />
+          </span>
+          Asistente IA
         </h3>
         {iaExterna !== null && (
-          <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[12px] font-semibold text-ink-muted">
-            {iaExterna ? "IA: Gemini" : "Explicación local (sin IA externa)"}
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold",
+              iaExterna ? "bg-brand-blue text-white" : "border border-line bg-surface text-ink-muted",
+            )}
+          >
+            {iaExterna && <span className="size-1.5 animate-pulse rounded-full bg-brand-yellow" aria-hidden="true" />}
+            {iaExterna ? "Gemini en vivo" : "Explicación local"}
           </span>
         )}
       </header>
-      <p className="mt-2 flex items-start gap-2 text-[13px] leading-[1.5] text-ink-muted">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden="true" />
-        Solo se envían las cifras del modelo. Nunca el código del cliente, la placa, la zona ni tus notas, y los
-        identificadores que escribas se tachan antes de salir. La decisión es tuya.
+      <p className="mt-2 text-[14px] leading-[1.5] text-ink">
+        Pregúntale por qué este contrato tiene este riesgo y cómo abordarlo.
       </p>
 
-      {turnos.length === 0 ? (
-        <button
-          type="button"
-          onClick={() => preguntar(null)}
-          disabled={busy}
-          aria-busy={busy || undefined}
-          className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-[8px] bg-brand-blue px-4 text-[14px] font-semibold text-white transition-colors duration-150 hover:bg-blue-hover disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Sparkles className="size-4" aria-hidden="true" />}
-          Explicar este riesgo
-        </button>
-      ) : (
-        <ol className="mt-4 max-h-[420px] space-y-3 overflow-y-auto pr-1" aria-live="polite" aria-label="Conversación">
+      {turnos.length > 0 && (
+        <ol className="mt-4 max-h-[440px] space-y-3 overflow-y-auto pr-1" aria-live="polite" aria-label="Conversación">
           {turnos.map((t, i) => (
             <li
               key={i}
               className={cn(
                 "rounded-[10px] p-3",
-                t.rol === "analista" ? "ml-8 bg-blue-soft text-[14px] text-ink" : "mr-8 border border-line bg-surface",
+                t.rol === "analista" ? "ml-8 bg-brand-blue text-[14px] text-white" : "mr-4 border border-line bg-white",
               )}
             >
-              <p className="mb-1 text-[11px] font-semibold tracking-wide text-ink-muted uppercase">
+              <p className={cn("mb-1 text-[11px] font-semibold tracking-wide uppercase", t.rol === "analista" ? "text-white/80" : "text-brand-blue")}>
                 {t.rol === "analista" ? "Tú" : "Asistente"}
               </p>
               {t.rol === "analista" ? <p>{t.texto}</p> : <Texto texto={t.texto} />}
             </li>
           ))}
+          {busy && (
+            <li className="mr-4 flex items-center gap-2 rounded-[10px] border border-line bg-white p-3 text-[13px] text-ink-muted">
+              <Loader2 className="size-4 animate-spin text-brand-blue" aria-hidden="true" />
+              Analizando la evidencia del modelo…
+            </li>
+          )}
           <li ref={finRef} aria-hidden="true" />
         </ol>
       )}
@@ -123,16 +127,28 @@ export function AsistenteIA({ clientCode }: { clientCode: string }) {
         </p>
       )}
 
-      {turnos.length > 0 && !agotado && (
+      {!agotado && (
         <>
-          <div className="mt-3 flex flex-wrap gap-1.5">
+          {turnos.length === 0 && (
+            <button
+              type="button"
+              onClick={() => preguntar(null)}
+              disabled={busy}
+              aria-busy={busy || undefined}
+              className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[10px] bg-brand-blue px-4 text-[15px] font-semibold text-white shadow-sm transition-colors duration-150 hover:bg-blue-hover disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Sparkles className="size-4" aria-hidden="true" />}
+              {busy ? "Analizando la evidencia…" : "Explicar este riesgo con IA"}
+            </button>
+          )}
+          <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Preguntas sugeridas">
             {SUGERENCIAS.map((s) => (
               <button
                 key={s}
                 type="button"
                 disabled={busy}
                 onClick={() => preguntar(s)}
-                className="rounded-full border border-line bg-white px-3 py-1 text-[12px] font-medium text-ink hover:bg-surface disabled:opacity-50"
+                className="rounded-full border border-brand-blue/30 bg-white px-3 py-1 text-[12px] font-medium text-brand-blue hover:bg-blue-soft disabled:opacity-50"
               >
                 {s}
               </button>
@@ -148,7 +164,7 @@ export function AsistenteIA({ clientCode }: { clientCode: string }) {
               onChange={(e) => setPregunta(e.target.value)}
               maxLength={400}
               disabled={busy}
-              placeholder="Pregunta sobre este riesgo…"
+              placeholder="Escribe tu pregunta sobre este riesgo…"
               className="min-h-[44px] flex-1 rounded-[8px] border border-line bg-white px-3 text-[14px] text-ink focus-visible:border-brand-blue"
             />
             <button
@@ -166,8 +182,14 @@ export function AsistenteIA({ clientCode }: { clientCode: string }) {
         <p className="mt-3 text-[13px] text-ink-muted">Llegaste a {MAX_PREGUNTAS} preguntas para este contrato.</p>
       )}
 
+      <p className="mt-4 flex items-start gap-2 border-t border-line pt-3 text-[12px] leading-[1.5] text-ink-muted">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden="true" />
+        Solo viajan cifras del modelo: nunca el código del cliente, la placa, la zona ni tus notas. Lo que parezca un
+        identificador se tacha antes de salir. La decisión es tuya.
+      </p>
+
       {ultima && (
-        <details className="mt-4 rounded-[8px] border border-line bg-surface p-3 text-[13px]">
+        <details className="mt-3 rounded-[8px] border border-line bg-white p-3 text-[13px]">
           <summary className="cursor-pointer font-semibold text-ink">Ver exactamente qué datos se enviaron</summary>
           <pre className="mt-2 max-h-[260px] overflow-auto text-[12px] leading-[1.45] whitespace-pre-wrap text-ink">
             {JSON.stringify(ultima.datos_enviados, null, 2)}

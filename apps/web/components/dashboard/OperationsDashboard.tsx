@@ -322,7 +322,12 @@ export function OperationsDashboard() {
             </TabsPrimitive.List>
             <TabsPrimitive.Content value="evidencia" className="outline-none">
               <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-                <EvidenceCard item={selected} policy={policy} />
+                <div className="space-y-4">
+                  <EvidenceCard item={selected} policy={policy} />
+                  {!data.demo && (
+                    <AsistenteIA key={`${selected.contract.contractId}-asistente`} clientCode={selected.contract.contractId} />
+                  )}
+                </div>
                 <AgentExplainer
                   key={selected.contract.contractId}
                   item={selected}
@@ -332,11 +337,6 @@ export function OperationsDashboard() {
                   onApprove={onApprove}
                 />
               </div>
-              {!data.demo && (
-                <div className="mt-4">
-                  <AsistenteIA key={`${selected.contract.contractId}-asistente`} clientCode={selected.contract.contractId} />
-                </div>
-              )}
             </TabsPrimitive.Content>
             <TabsPrimitive.Content value="movilidad" className="outline-none">
               <MobilityFootprint item={selected} />

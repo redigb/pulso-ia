@@ -81,7 +81,7 @@ def armar(conn: Connection, client_code: str) -> dict:
             if c["due_date"] < alerta["fecha_corte"]  # solo las ya vencidas al corte
         ][:8],
         "cuotas_por_vencer": _cuotas_por_vencer(conn, alerta["client_code"], corte),
-        "gps_28_dias_antes_del_corte": {
+        "gps_ultimos_28_dias": {
             "estado_senal": SENAL.get(alerta["estado_senal"], alerta["estado_senal"]),
             "dias_con_datos": gps.get("dias_con_datos"),
             "km_por_dia_ultimos_7": gps.get("km_por_dia_ultimos_7"),

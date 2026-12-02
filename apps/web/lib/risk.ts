@@ -37,7 +37,7 @@ export const SIMULATED_POLICY: LegoPolicyConfig = {
 };
 
 export interface ContractSnapshot {
-  /** Últimas 4 semanas hasta el corte, ninguna posterior. */
+  /** Últimas 4 semanas con GPS (en el corte vigente llegan hasta el 8 nov: contexto, no entra al puntaje del modelo). */
   window: WeeklyActivity[];
   activityChangePct: number;
   gpsCoveragePct: number;

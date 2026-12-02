@@ -109,6 +109,7 @@ def ficha(conn: Connection, client_code: str, run_id: int | None) -> dict:
         if h["zona_id"] not in p.zonas_visibles:
             h["zona_id"] = None
     corte = p.corrida["cutoff_at"]
+    hasta_gps = repo.fin_gps(conn, corte)
     return {
         "contrato": contrato,
         "corrida": p.resumen(),
@@ -116,8 +117,8 @@ def ficha(conn: Connection, client_code: str, run_id: int | None) -> dict:
         "historial": historial,
         "cuotas": repo.cuotas_recientes(conn, client_code),
         "gestiones": gestiones_repo.listar_de_contrato(conn, client_code),
-        "gps": repo.indicadores_gps(conn, contrato["vehicle_code"], corte),
-        "serie_gps": repo.serie_gps(conn, contrato["vehicle_code"], corte),
+        "gps": repo.indicadores_gps(conn, contrato["vehicle_code"], hasta_gps),
+        "serie_gps": repo.serie_gps(conn, contrato["vehicle_code"], hasta_gps),
     }
 
 

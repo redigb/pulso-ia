@@ -191,7 +191,7 @@ export function MobilityFootprint({ item }: { item: RankedContract }) {
       <GpsCoverageBar pct={s.gpsCoveragePct} />
       <div className="overflow-x-auto">
         <table className="tabular w-full min-w-[360px] border-collapse text-[14px]">
-          <caption className="sr-only">Lecturas semanales del vehículo hasta el corte</caption>
+          <caption className="sr-only">Lecturas semanales del vehículo hasta el último día con GPS (8 nov)</caption>
           <thead>
             <tr className="border-b border-line text-left">
               {["Semana", "Km", "Meta", "Cumplimiento", "GPS"].map((h) => (

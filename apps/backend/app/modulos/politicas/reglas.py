@@ -24,7 +24,7 @@ CAMPOS_NUMERICOS = {
     "gps_coverage_7d",
     "distance_ratio_7d_28d",
 }
-CAMPOS_TEXTO = {"estado_senal", "risk_level", "ultima_gestion_resultado", "soporte_estado"}
+CAMPOS_TEXTO = {"estado_senal", "risk_level", "ultima_gestion_resultado", "soporte_estado", "estado_cartera"}
 
 Campo = Literal[
     "final_probability",
@@ -37,6 +37,7 @@ Campo = Literal[
     "risk_level",
     "ultima_gestion_resultado",
     "soporte_estado",
+    "estado_cartera",
 ]
 Operador = Literal["eq", "ne", "lt", "lte", "gt", "gte", "in"]
 

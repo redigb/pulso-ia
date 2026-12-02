@@ -1,9 +1,12 @@
 """Descarga el historial GPS de la API de Millennium, una unidad × un día por petición, y lo
 guarda crudo y comprimido para no volver a pedirlo nunca.
 
-    python -m scripts.descargar_gps                         # 4–31 oct (4 semanas antes del corte)
-    python -m scripts.descargar_gps --desde 2026-09-01      # todo el rango disponible
+    python -m scripts.descargar_gps                         # semana nueva: 1–8 nov (token nuevo)
     python -m scripts.descargar_gps --unidades 2 --dias 1   # prueba corta
+    python -m scripts.descargar_gps --desde 2026-10-04 --completar-anteriores   # huecos de sep/oct
+
+Regla del 30/11: usar la semana nueva SIN volver a descargar septiembre y octubre. Por eso los
+días anteriores al 1 nov solo se piden con --completar-anteriores (y nunca los ya guardados).
 
 · Salida: ml/data/raw/gps/<código>/<AAAA-MM-DD>.json.gz (+ .p2, .p3… si los eventos paginan)
   y una línea por petición en ml/data/raw/gps/_manifest.jsonl. Todo en .gitignore.
@@ -37,9 +40,10 @@ EXCEL = RAIZ / "ml/data/millennium-cuotas-y-pagos-1nov.xlsx"
 SALIDA = RAIZ / "ml/data/raw/gps"
 COLUMNA_CODIGO = "Código de unidad (API)"
 
-# Ventana real del token (hora de Lima): 1 sep 00:00 – 31 oct 23:59:59. La guía dice "31 ago – 1 nov"
-# porque cuenta en UTC; pedir el 1 nov (Lima) responde 422 invalid_range.
-INICIO_RETO, FIN_RETO = date(2026, 9, 1), date(2026, 10, 31)
+# Token nuevo (aviso del 30/11): la API llega hasta el 8 nov. El token anterior cortaba el 31 oct en
+# hora de Lima (pedir el 1 nov daba 422 invalid_range); si el 8 nov también da 422, el último día es el 7.
+INICIO_RETO, FIN_RETO = date(2026, 9, 1), date(2026, 11, 8)
+INICIO_SEMANA_NUEVA = date(2026, 11, 1)
 MAX_REINTENTOS = 6
 TIMEOUT_S = 120
 
@@ -195,15 +199,19 @@ async def main_async(a) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--desde", type=date.fromisoformat, default=date(2026, 10, 4))
+    p.add_argument("--desde", type=date.fromisoformat, default=INICIO_SEMANA_NUEVA)
     p.add_argument("--hasta", type=date.fromisoformat, default=FIN_RETO)
     p.add_argument("--paralelo", type=int, default=20)
     p.add_argument("--por-minuto", type=int, default=220, help="tope propio, bajo el límite de 240")
     p.add_argument("--unidades", type=int, help="solo las primeras N (pruebas)")
     p.add_argument("--dias", type=int, help="solo los N días más recientes (pruebas)")
+    p.add_argument("--completar-anteriores", action="store_true",
+                   help="permite días antes del 1 nov (solo los que falten; nunca re-descarga)")
     a = p.parse_args()
     if not (INICIO_RETO <= a.desde <= a.hasta <= FIN_RETO):
         raise SystemExit(f"El rango debe estar entre {INICIO_RETO} y {FIN_RETO}")
+    if a.desde < INICIO_SEMANA_NUEVA and not a.completar_anteriores:
+        raise SystemExit("Antes del 1 nov solo con --completar-anteriores (regla: no re-descargar sep/oct)")
     asyncio.run(main_async(a))
 
 

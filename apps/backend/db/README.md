@@ -10,12 +10,14 @@ divide en tres módulos (un schema cada uno):
 | `006_actividad_y_accesos.sql` | `public` | Última actividad e IP; historial de inicios de sesión | Control de usuarios (admin) |
 | `007_cierre_de_sesiones.sql` | `public` | `usuarios.sesiones_cerradas_en`: corta al instante los access tokens ya emitidos | Control de usuarios (admin) |
 | `008_ficha_web.sql` | `risk`, `cobranza` | Ficha operativa del contrato (tipo, turnos, alias, cuota, meta km), borrador de WhatsApp del agente, tipo de falla en soporte y `web_aprobaciones` (firma del analista, **solo inserción**) | Panel web (`/web/contract-alerts`) · ningún mensaje sin firma humana |
+| `009_predicciones_cuota.sql` | `risk` | `installment_predictions`: probabilidad de atraso por cuota de cada corrida (Entregable 2, regla del 30/11) | Modelo → panel y `predicciones_cuota.csv` |
+| `010_estado_cartera.sql` | `cobranza` | `alertas.estado_cartera` (`al_dia` / `en_mora`, regla oficial de mora al corte), usable como pieza Lego | Policy Lab: excluir a los ya en gestión |
 | `002_risk.sql` | `risk` | Contratos, cuotas, GPS, features, modelo, predicciones, agente | Modelo híbrido pagos + movilidad (L4) · Reglas Lego en `policy_versions.rules` (Y4) · Agente que explica (L5) |
 | `003_cobranza.sql` | `cobranza` | Gestiones, acuerdos, soporte técnico y la vista `alertas` | Alerta semanal priorizada (Renzo) · Acuerdo + fecha de seguimiento (Sarai) · Señal GPS vs caída real (Leo) · Apoyo técnico por avería (Yhoy) |
 
 ```
 db/
-├── migrations/      → esquema (001 auth · 002 risk · 003 cobranza · 004 zona diurna · 005 invitaciones · 006 actividad · 007 cierre de sesiones · 008 ficha web), en orden numérico
+├── migrations/      → esquema (001 auth · 002 risk · 003 cobranza · 004 zona diurna · 005 invitaciones · 006 actividad · 007 cierre de sesiones · 008 ficha web · 009 predicción por cuota · 010 estado de cartera), en orden numérico
 ├── seeds/
 │   ├── 001_demo.sql → datos FICTICIOS para desarrollar sin el modelo (no correr en producción)
 │   ├── 002_demo_gps.sql → GPS ficticio (zonas e indicadores) para la ficha y el mapa

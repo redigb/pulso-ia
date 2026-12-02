@@ -3,7 +3,7 @@ import { PulseLogo } from "@/components/brand/PulseLogo";
 import { AuroraBeams } from "./AuroraBeams";
 import { HeroTypewriter } from "./HeroTypewriter";
 import { NAV_ITEMS, PANEL_ITEM } from "./navItems";
-import { DATOS_GPS, pct } from "@/lib/modelFacts";
+import { ENTREGABLES, pct } from "@/lib/modelFacts";
 
 /**
  * Portada editorial Pulso IA a pantalla completa (composición de capas tipo Aequix).
@@ -15,7 +15,7 @@ import { DATOS_GPS, pct } from "@/lib/modelFacts";
  */
 
 const PILLS = [
-  { value: `${pct(DATOS_GPS.cobertura, 0)}%`, label: "Cobertura GPS efectiva" },
+  { value: `${pct(ENTREGABLES[1].recallTest, 0)}%`, label: "Atrasos en el top 20 %" },
   { value: "14 días", label: "Anticipación de Mora" },
   { value: "Recall@20%", label: "Priorización Semanal" },
 ];
@@ -122,8 +122,8 @@ export function HeroEditorial() {
               <HeroTypewriter lineClass="block lg:w-max lg:whitespace-nowrap" />
             </h1>
             <p className="he-sub mt-6 max-w-md text-[15px] leading-relaxed text-[#B8C7E0] sm:text-base lg:max-w-[25rem]">
-              Telemetría GPS e historial de pagos para anticipar, por contrato y por cuota, qué atrasos llegarán en las
-              próximas dos semanas.
+              Historial de pagos para anticipar, por contrato y por cuota, qué atrasos llegarán en las próximas dos
+              semanas, y telemetría GPS para separar una caída real de una falla de señal.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <span className="he-cta inline-flex" style={{ animationDelay: "1250ms" }}>

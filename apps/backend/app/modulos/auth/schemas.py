@@ -37,6 +37,7 @@ class InvitacionInfo(BaseModel):
     """Lo que la pantalla de activación muestra antes de pedir la clave."""
     email: str
     nombre: str
+    rol: str = Field(description="Con qué rol entrará: la pantalla le dice qué verá")
     tipo: Literal["activacion", "restablecer"]
     expira_en: datetime
 

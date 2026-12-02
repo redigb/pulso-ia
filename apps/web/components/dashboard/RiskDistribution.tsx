@@ -3,7 +3,9 @@ import { cn } from "@/lib/utils";
 import { RISK_META, distributionOf, formatInt } from "./presenters";
 
 export function RiskDistribution({ ranked }: { ranked: RankedContract[] }) {
-  const rows = distributionOf(ranked);
+  const live = ranked.some((r) => r.contract.model);
+  // En vivo el modelo no usa GPS: no hay "insuficiente" (el GPS se muestra como evidencia).
+  const rows = distributionOf(ranked).filter((r) => !(live && r.level === "insuficiente" && r.count === 0));
 
   return (
     <section aria-labelledby="distribucion-title" className="rounded-[12px] border border-line bg-white p-5">
@@ -48,7 +50,9 @@ export function RiskDistribution({ ranked }: { ranked: RankedContract[] }) {
         })}
       </ul>
       <p className="mt-4 text-[12px] leading-[1.5] text-ink-muted">
-        Alto = dentro de la capacidad de gestión. Insuficiente = sin señal GPS confiable; no se lee como inactividad.
+        {live
+          ? "Alto = dentro de la capacidad de gestión. Medio y bajo, según la probabilidad del modelo."
+          : "Alto = dentro de la capacidad de gestión. Insuficiente = sin señal GPS confiable; no se lee como inactividad."}
       </p>
     </section>
   );

@@ -4,10 +4,11 @@ import { forwardRef, useState, type FormEvent, type ReactNode } from "react";
 import { AlertCircle, CheckCircle2, Handshake, Loader2, MessageSquareText, Wrench } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import type { Agreement, FaultType, TechSupport } from "@/data/mockContracts";
+import { todayLima } from "@/lib/api";
 import type { RankedContract } from "@/lib/risk";
 import { cn } from "@/lib/utils";
-import { GpsBadge, RiskPill, StatusText, soles } from "./labels";
-import { asProbability, riskLevel } from "./presenters";
+import { GpsBadge, RiskPill, StatusText } from "./labels";
+import { defaultDraftOf, nextStepOf, riskLevel, signedPct } from "./presenters";
 import { GpsCoverageBar, WeeklyKmChart } from "./WeeklyKmChart";
 
 const card = "rounded-[12px] border border-line bg-white";
@@ -27,14 +28,22 @@ function ActionError({ id, message }: { id: string; message: string }) {
   );
 }
 
-/** Cabecera del contrato: identidad, puntaje y composición del riesgo. */
+/**
+ * Cabecera del contrato: identidad, puntaje y composición del riesgo.
+ * Una sola escala (puntos 0–100) para que coincida con el Resumen y el ranking.
+ */
 export const ContractProfile = forwardRef<HTMLHeadingElement, { item: RankedContract; topPct: number }>(
   function ContractProfile({ item, topPct }, headingRef) {
     const { contract: c, snapshot: s } = item;
+    const parts = scoreParts(item);
+    // Solo el alias del conductor: tipo de vehículo, turnos y cuota no se muestran (el dato de origen no es fiable).
+    const identity = c.driverAlias.startsWith("Contrato ") ? null : c.driverAlias;
+    const gpsOk = s.gpsQualityStatus === "CONFIABLE";
+
     return (
       <section aria-labelledby="ficha-title" className={cn(card, "p-5")}>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+          <div className="min-w-0">
             <h2
               id="ficha-title"
               ref={headingRef}
@@ -44,66 +53,135 @@ export const ContractProfile = forwardRef<HTMLHeadingElement, { item: RankedCont
               {c.contractId}
               <span className="font-medium text-ink-muted"> · {c.unitId}</span>
             </h2>
-            <p className="mt-1 text-[14px] text-ink-muted">
-              {c.vehicleType} · {c.shifts} {c.shifts === 1 ? "turno" : "turnos"} ({c.shiftLabel.toLowerCase()}) ·{" "}
-              {c.driverAlias}
-            </p>
+            {identity && <p className="mt-1 text-[14px] text-ink-muted">{identity}</p>}
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <RiskPill level={riskLevel(item)} />
-              {item.inTop && (
+              {item.inTop ? (
                 <span className="tabular rounded-full bg-brand-navy px-2.5 py-0.5 text-[12px] font-semibold text-white">
                   Top {topPct}% · puesto {item.rank}
+                </span>
+              ) : (
+                <span className="tabular rounded-full border border-line px-2.5 py-0.5 text-[12px] font-medium text-ink-muted">
+                  Puesto {item.rank}
                 </span>
               )}
               <GpsBadge status={s.gpsQualityStatus} />
               <StatusText status={c.workflowStatus} />
             </div>
           </div>
-          <div className="sm:text-right">
-            <p className="type-caption tracking-wide text-ink-muted uppercase">Riesgo estimado</p>
-            <p className="tabular mt-1 text-[34px] leading-none font-bold text-ink">
-              {asProbability(item.finalRiskScore)}
-            </p>
+
+          <div className="w-full sm:w-[280px]">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-[13px] font-medium text-ink-muted">Puntaje de riesgo</p>
+              <p className="tabular leading-none text-ink">
+                <span className="text-[34px] font-bold">{item.finalRiskScore}</span>
+                <span className="text-[15px] font-medium text-ink-muted"> / 100</span>
+              </p>
+            </div>
+            <ScoreBar parts={parts} total={item.finalRiskScore} />
+            <ul className="mt-2 space-y-1 text-[13px]" aria-label="Composición del puntaje">
+              {parts.map((p, i) => (
+                <li key={p.label} className="tabular flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2 text-ink-muted">
+                    <span className="size-2 rounded-full" style={{ background: p.color }} aria-hidden="true" />
+                    {p.label}
+                  </span>
+                  <span className="font-semibold text-ink">
+                    {p.pts < 0 ? "−" : i > 0 ? "+" : ""}
+                    {Math.abs(p.pts)} pts
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
 
-        <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-4">
-          <Fact label="Cuota semanal" value={soles(c.weeklyInstallment)} />
-          <Fact label="Atraso actual" value={`${s.daysPastDue} ${s.daysPastDue === 1 ? "día" : "días"}`} />
-          <Fact label="Riesgo pagos" value={`${Math.round(s.paymentScore * 100)}/100`} />
+        <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-line pt-4 sm:grid-cols-3">
+          <Fact
+            label="Atraso actual"
+            value={s.daysPastDue > 0 ? `${s.daysPastDue} ${s.daysPastDue === 1 ? "día" : "días"}` : "Al día"}
+            tone={s.daysPastDue > 0 ? "warn" : undefined}
+          />
+          <Fact label="Cobertura GPS 7 días" value={`${s.gpsCoveragePct}%`} tone={gpsOk ? undefined : "muted"} />
+          <Fact
+            label="Actividad vs. línea base"
+            value={gpsOk ? signedPct(s.activityChangePct) : "Sin señal"}
+            tone={gpsOk ? undefined : "muted"}
+          />
         </dl>
 
-        <p className="mt-4 text-[13px] leading-[1.5] text-ink-muted">
-          Composición: pagos <span className="tabular font-semibold text-ink">{item.paymentPts}</span>
-          {item.mobilityCounted ? (
-            <>
-              {" "}+ movilidad <span className="tabular font-semibold text-ink">{item.mobilityPts}</span>
-            </>
-          ) : (
-            <> · movilidad excluida por falta de señal GPS</>
-          )}
-          {item.bonusPts > 0 && (
-            <>
-              {" "}+ ajustes <span className="tabular font-semibold text-ink">{item.bonusPts}</span>
-            </>
-          )}
-          {" "}= <span className="tabular font-semibold text-ink">{item.finalRiskScore}</span> pts
-        </p>
+        <p className="mt-4 max-w-[80ch] text-[13px] leading-[1.5] text-ink-muted">{scoreNote(item)}</p>
       </section>
     );
   },
 );
 
-function Fact({ label, value }: { label: string; value: string }) {
+type ScorePart = { label: string; pts: number; color: string };
+
+/** Piezas del puntaje en la misma escala 0–100 que el resto del panel. */
+function scoreParts(item: RankedContract): ScorePart[] {
+  if (item.contract.model) {
+    const parts: ScorePart[] = [{ label: "Modelo · historial de pagos", pts: item.paymentPts, color: "#0069D9" }];
+    if (item.bonusPts !== 0) parts.push({ label: "Reglas Lego", pts: item.bonusPts, color: "#FFD000" });
+    return parts;
+  }
+  const parts: ScorePart[] = [{ label: "Pagos", pts: item.paymentPts, color: "#0069D9" }];
+  if (item.mobilityCounted) parts.push({ label: "Movilidad", pts: item.mobilityPts, color: "#00DCEB" });
+  if (item.bonusPts > 0) parts.push({ label: "Ajustes de política", pts: item.bonusPts, color: "#FFD000" });
+  return parts;
+}
+
+function ScoreBar({ parts, total }: { parts: ScorePart[]; total: number }) {
+  const positive = parts.filter((p) => p.pts > 0);
+  const sum = positive.reduce((a, p) => a + p.pts, 0) || 1;
+  // Las piezas se escalan al total final (tope 99) para que la barra nunca pase de 100.
+  const scale = Math.min(1, total / sum);
   return (
-    <div>
-      <dt className="text-[12px] text-ink-muted">{label}</dt>
-      <dd className="tabular mt-0.5 text-[15px] font-semibold text-ink">{value}</dd>
+    <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-surface" role="img" aria-label={`Puntaje ${total} de 100`}>
+      {positive.map((p) => (
+        <span key={p.label} style={{ width: `${p.pts * scale}%`, background: p.color }} />
+      ))}
     </div>
   );
 }
 
-/** Mobility DNA: huella semanal, cobertura y tabla de lecturas. */
+/** Una frase que explica el puntaje con datos del contrato, sin nombres de variables del modelo. */
+function scoreNote(item: RankedContract): string {
+  const { contract: c, snapshot: s } = item;
+  const atraso =
+    s.daysPastDue > 0 ? `${s.daysPastDue} ${s.daysPastDue === 1 ? "día" : "días"} de atraso` : "pagos al día";
+  if (c.model) {
+    const fuera = c.model.excluded
+      ? ` Queda fuera de la cola por ${c.model.rulesApplied.join(", ").toLowerCase() || "una regla activa"}.`
+      : "";
+    const gps =
+      s.gpsQualityStatus === "CONFIABLE"
+        ? "El GPS se muestra como evidencia y no suma al puntaje."
+        : "Sin señal GPS fiable: no significa que el vehículo esté parado, y no cambia el puntaje.";
+    return `El puntaje sale del historial de pagos (${atraso}).${fuera} ${gps}`;
+  }
+  return item.mobilityCounted
+    ? `Suma pagos (${atraso}), kilómetros frente a su línea base y los ajustes de la política activa.`
+    : `Solo cuenta pagos (${atraso}): la movilidad queda fuera por falta de señal GPS.`;
+}
+
+function Fact({ label, value, tone }: { label: string; value: string; tone?: "warn" | "muted" }) {
+  return (
+    <div>
+      <dt className="text-[12px] text-ink-muted">{label}</dt>
+      <dd
+        className={cn(
+          "tabular mt-0.5 text-[15px] font-semibold",
+          tone === "warn" ? "text-warn" : tone === "muted" ? "text-ink-muted" : "text-ink",
+        )}
+      >
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+/** Huella de movilidad: huella semanal, cobertura y tabla de lecturas. */
 export function MobilityFootprint({ item }: { item: RankedContract }) {
   const s = item.snapshot;
   const unreliable = s.gpsQualityStatus !== "CONFIABLE";
@@ -157,7 +235,8 @@ export function AgentExplainer({
   onApprove: Action<string>;
 }) {
   const c = item.contract;
-  const [draft, setDraft] = useState(c.whatsappDraft);
+  // Sin borrador del agente se parte de una plantilla con los datos del contrato.
+  const [draft, setDraft] = useState(() => c.whatsappDraft.trim() || defaultDraftOf(item));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const empty = draft.trim().length === 0;
@@ -195,8 +274,8 @@ export function AgentExplainer({
       </ul>
 
       <div className="mt-4 rounded-[8px] border border-line bg-surface p-3">
-        <p className="text-[12px] font-medium text-ink-muted">Acción sugerida</p>
-        <p className="mt-0.5 text-[14px] font-medium text-ink">{c.agentSuggestedAction}</p>
+        <p className="text-[12px] font-medium text-ink-muted">Siguiente paso</p>
+        <p className="mt-0.5 text-[14px] font-medium text-ink">{nextStepOf(item)}</p>
       </div>
 
       <label htmlFor="whatsapp-draft" className="mt-5 block text-[14px] font-medium text-ink">
@@ -246,7 +325,6 @@ export function AgentExplainer({
 }
 
 const FAULTS: FaultType[] = ["Batería", "GPS desconectado", "Motor o mecánica", "Llantas o frenos", "Otro"];
-const TODAY = "2026-11-29";
 
 export function ManagerActions({
   item,
@@ -428,7 +506,7 @@ function AgreementForm({ initial, onSave }: { initial?: Agreement; onSave: Actio
           <input
             id="acuerdo-fecha"
             type="date"
-            min={TODAY}
+            min={todayLima()}
             value={promiseDate}
             onChange={(e) => setPromiseDate(e.target.value)}
             aria-invalid={Boolean(errors.promiseDate)}
@@ -440,7 +518,7 @@ function AgreementForm({ initial, onSave }: { initial?: Agreement; onSave: Actio
           <input
             id="acuerdo-seguimiento"
             type="date"
-            min={promiseDate || TODAY}
+            min={promiseDate || todayLima()}
             value={followUpDate}
             onChange={(e) => setFollowUpDate(e.target.value)}
             aria-invalid={Boolean(errors.followUpDate)}

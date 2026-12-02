@@ -1,9 +1,11 @@
 import {
   type ContractAlert,
   type GpsQualityStatus,
+  type ModelOutput,
   type WeekId,
   type WeeklyActivity,
 } from "@/data/mockContracts";
+import { AJUSTE_CAIDA, AJUSTE_SIN_SENAL } from "@/lib/legoPolicy";
 
 export interface LegoPolicyConfig {
   /** Capacidad de gestión semanal, % de la cartera (10–40). */
@@ -15,7 +17,6 @@ export interface LegoPolicyConfig {
   umbralCaidaActividadPct: number;
   /** Apagado por defecto: Sin señal ≠ inactividad. */
   tratarSinSenalComoRiesgo: boolean;
-  priorizarMotosElectricas: boolean;
 }
 
 export const DEFAULT_POLICY: LegoPolicyConfig = {
@@ -24,7 +25,6 @@ export const DEFAULT_POLICY: LegoPolicyConfig = {
   pesoPagos: 45,
   umbralCaidaActividadPct: -35,
   tratarSinSenalComoRiesgo: false,
-  priorizarMotosElectricas: false,
 };
 
 /** Escenario de negocio para la demo: temporada baja en aplicaciones de transporte. */
@@ -34,7 +34,6 @@ export const SIMULATED_POLICY: LegoPolicyConfig = {
   pesoPagos: 30,
   umbralCaidaActividadPct: -25,
   tratarSinSenalComoRiesgo: false,
-  priorizarMotosElectricas: true,
 };
 
 export interface ContractSnapshot {
@@ -55,6 +54,10 @@ export interface RankedContract {
   mobilityPts: number;
   mobilityCounted: boolean;
   bonusPts: number;
+  /** Una regla del servidor lo saca de la cola (p. ej. ya en mora): va al final y nunca entra al top. */
+  excluded: boolean;
+  /** Puntaje exacto (0–1) con el que se ordena; finalRiskScore es su versión redondeada 0–99. */
+  exactScore: number;
   rank: number;
   inTop: boolean;
   /** Puestos ganados (+) o perdidos (−) frente a la política base. */
@@ -109,7 +112,44 @@ export function topCount(total: number, pct: number): number {
   return Math.max(1, Math.ceil((total * pct) / 100));
 }
 
+/**
+ * Datos en vivo: el riesgo es el del modelo (final_probability) y se ordena igual que el servidor
+ * (risk/politicas/reglas.py): probabilidad + ajustes de las reglas que gestiona el Policy Lab, con
+ * las exclusiones de la política activa (p. ej. "ya en mora") al final. Sin fórmula de la demo y
+ * sin "insuficiente": el modelo no usa GPS, el GPS solo se muestra como evidencia.
+ */
+function scoreLive(contract: ContractAlert, m: ModelOutput, cut: WeekId, policy: LegoPolicyConfig) {
+  const base = snapshotAt(contract, cut);
+  const ratio = m.distanceRatio7d28d;
+  const sinSenal = m.signalState === "sin_senal" || m.signalState === "sin_datos";
+  const snapshot: ContractSnapshot = {
+    ...base,
+    activityChangePct: ratio != null ? Math.round((ratio - 1) * 100) : base.activityChangePct,
+    gpsCoveragePct: m.gpsCoverage7d != null ? Math.round(m.gpsCoverage7d * 100) : base.gpsCoveragePct,
+    gpsQualityStatus: sinSenal ? (contract.batteryAlert ? "FALLA_BATERIA" : "SIN_SENAL") : "CONFIABLE",
+    paymentScore: m.probability,
+  };
+
+  let score = m.probability;
+  if (ratio != null && ratio <= 1 + policy.umbralCaidaActividadPct / 100) score += AJUSTE_CAIDA;
+  if (policy.tratarSinSenalComoRiesgo && m.signalState === "sin_senal") score += AJUSTE_SIN_SENAL;
+  score = clamp(score);
+
+  return {
+    contract,
+    snapshot,
+    finalRiskScore: Math.min(99, Math.round(score * 100)),
+    paymentPts: Math.round(m.probability * 100),
+    mobilityPts: 0,
+    mobilityCounted: true,
+    bonusPts: Math.round((score - m.probability) * 100),
+    excluded: m.excluded,
+    exactScore: score,
+  };
+}
+
 function scoreOne(contract: ContractAlert, cut: WeekId, policy: LegoPolicyConfig) {
+  if (contract.model) return scoreLive(contract, contract.model, cut, policy);
   const snapshot = snapshotAt(contract, cut);
   const drop = Math.max(0, -snapshot.activityChangePct) / 60;
   let mobility = clamp(0.5 * contract.mobilityDropScore + 0.5 * clamp(drop));
@@ -138,9 +178,7 @@ function scoreOne(contract: ContractAlert, cut: WeekId, policy: LegoPolicyConfig
 
   const paymentPts = 100 * wP * snapshot.paymentScore;
   const mobilityPts = 100 * wM * mobility;
-  const bonusPts =
-    2 * snapshot.daysPastDue +
-    (policy.priorizarMotosElectricas && contract.vehicleType === "Moto Eléctrica" ? 8 : 0);
+  const bonusPts = 2 * snapshot.daysPastDue;
 
   const finalRiskScore = Math.round(clamp(paymentPts + mobilityPts + bonusPts, 0, 99));
   return {
@@ -151,6 +189,8 @@ function scoreOne(contract: ContractAlert, cut: WeekId, policy: LegoPolicyConfig
     mobilityPts: Math.round(mobilityPts),
     mobilityCounted,
     bonusPts,
+    excluded: false,
+    exactScore: finalRiskScore / 100,
   };
 }
 
@@ -159,7 +199,9 @@ function rankAll(contracts: ContractAlert[], cut: WeekId, policy: LegoPolicyConf
     .map((c) => scoreOne(c, cut, policy))
     .sort(
       (a, b) =>
-        b.finalRiskScore - a.finalRiskScore ||
+        Number(a.excluded) - Number(b.excluded) ||
+        b.exactScore - a.exactScore ||
+        (b.contract.model?.probability ?? 0) - (a.contract.model?.probability ?? 0) ||
         b.snapshot.daysPastDue - a.snapshot.daysPastDue ||
         a.contract.contractId.localeCompare(b.contract.contractId),
     );
@@ -179,7 +221,7 @@ export function computePolicyRanking(
   return rankAll(contracts, cut, policy).map((r, i) => ({
     ...r,
     rank: i + 1,
-    inTop: i < top,
+    inTop: !r.excluded && i < top,
     rankDelta: (baseRanks.get(r.contract.contractId) ?? i + 1) - (i + 1),
   }));
 }
@@ -189,7 +231,6 @@ export function policiesEqual(a: LegoPolicyConfig, b: LegoPolicyConfig): boolean
     a.capacidadTopPct === b.capacidadTopPct &&
     a.pesoMovilidad === b.pesoMovilidad &&
     a.umbralCaidaActividadPct === b.umbralCaidaActividadPct &&
-    a.tratarSinSenalComoRiesgo === b.tratarSinSenalComoRiesgo &&
-    a.priorizarMotosElectricas === b.priorizarMotosElectricas
+    a.tratarSinSenalComoRiesgo === b.tratarSinSenalComoRiesgo
   );
 }

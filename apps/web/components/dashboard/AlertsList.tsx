@@ -6,7 +6,7 @@ import type { LegoPolicyConfig, RankedContract } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 import { GpsBadge, RiskPill, StatusText } from "./labels";
 import { Paginador, POR_PAGINA_INICIAL } from "./Paginador";
-import { asProbability, RISK_META, riskLevel, signedPct, type RiskLevel } from "./presenters";
+import { RISK_META, riskLevel, signedPct, type RiskLevel } from "./presenters";
 
 export type AlertFilter = "todos" | "top" | "sin_senal" | "acuerdo" | "soporte";
 
@@ -159,7 +159,7 @@ export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[760px] border-collapse text-[14px]">
               <caption className="sr-only">
-                Contratos ordenados por riesgo final. Selecciona una fila para abrirla en AI Investigator.
+                Contratos ordenados por riesgo final. Selecciona una fila para abrir su ficha.
               </caption>
               <thead>
                 <tr className="border-b border-line bg-surface text-left">
@@ -167,7 +167,8 @@ export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter
                     ["Puesto", ""],
                     ["Contrato", ""],
                     ["Riesgo", ""],
-                    ["Estimado", "text-right"],
+                    ["Puntaje", "text-right"],
+                    ["Atraso", "text-right"],
                     ["Δ actividad", "text-right"],
                     ["Telemetría", ""],
                     ["Estado", ""],
@@ -219,14 +220,22 @@ export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter
                         <td className="px-3 py-3">
                           <span className="tabular block font-semibold text-ink">{id}</span>
                           <span className="tabular block text-[12px] text-ink-muted">
-                            {r.contract.unitId} · {r.contract.vehicleType}
+                            {r.contract.unitId}
                           </span>
                         </td>
                         <td className="px-3 py-3">
                           <RiskPill level={riskLevel(r)} />
                         </td>
                         <td className="tabular px-3 py-3 text-right font-semibold text-ink">
-                          {asProbability(r.finalRiskScore)}
+                          {r.finalRiskScore}
+                        </td>
+                        <td
+                          className={cn(
+                            "tabular px-3 py-3 text-right",
+                            r.snapshot.daysPastDue > 0 ? "font-semibold text-warn" : "text-ink-muted",
+                          )}
+                        >
+                          {r.snapshot.daysPastDue > 0 ? `${r.snapshot.daysPastDue} d` : "Al día"}
                         </td>
                         <td
                           className={cn(
@@ -235,7 +244,9 @@ export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter
                           )}
                           title={unreliable ? "Kilómetros no confiables: cobertura GPS baja" : undefined}
                         >
-                          {signedPct(r.snapshot.activityChangePct)}
+                          {r.contract.model && r.contract.model.distanceRatio7d28d == null
+                            ? "—"
+                            : signedPct(r.snapshot.activityChangePct)}
                         </td>
                         <td className="px-3 py-3">
                           <GpsBadge status={r.snapshot.gpsQualityStatus} />
@@ -284,7 +295,7 @@ export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter
                         <RiskPill level={riskLevel(r)} />
                       </span>
                       <span className="tabular mt-0.5 block truncate text-[13px] text-ink-muted">
-                        {asProbability(r.finalRiskScore)} · GPS {r.snapshot.gpsCoveragePct}% · {r.contract.vehicleType}
+                        {r.finalRiskScore} pts · {r.snapshot.daysPastDue > 0 ? `${r.snapshot.daysPastDue} d de atraso` : "al día"} · GPS {r.snapshot.gpsCoveragePct}%
                       </span>
                     </span>
                     <ChevronRight className="size-5 shrink-0 text-ink-muted" aria-hidden="true" />
@@ -310,7 +321,7 @@ export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter
 function CutRow({ topPct, count }: { topPct: number; count: number }) {
   return (
     <tr aria-hidden="true">
-      <td colSpan={8} className="px-5 py-0">
+      <td colSpan={9} className="px-5 py-0">
         <div className="tabular flex items-center gap-3 py-1.5 text-[12px] font-medium text-ink-muted">
           <span className="h-px flex-1 border-t border-dashed border-line-strong" />
           <span className="flex items-center gap-1.5">

@@ -90,8 +90,25 @@ def _armar(conn: Connection, corrida: dict, filas: list[dict]) -> list[dict]:
             "workflow_status": _estado(code, acuerdo, soporte, aprobados),
             "agreement": _acuerdo(acuerdo),
             "tech_support": _soporte(soporte),
+            "model": {
+                "probability": _prob(f["final_probability"], 0.0),
+                "score": _prob(f["puntaje"], 0.0),
+                "rank": f["rank"],
+                "prioritized": f["priorizada"],
+                "excluded": f["excluida"],
+                "rules_applied": f["reglas_aplicadas"],
+                "risk_level": f["risk_level"],
+                "portfolio_status": f.get("estado_cartera"),
+                "signal_state": f["estado_senal"],
+                "gps_coverage_7d": _opt(f["gps_coverage_7d"]),
+                "distance_ratio_7d_28d": _opt(f["distance_ratio_7d_28d"]),
+            },
         })
     return salida
+
+
+def _opt(valor) -> float | None:
+    return None if valor is None else round(float(valor), 4)
 
 
 def _prob(valor, respaldo) -> float:
@@ -111,20 +128,35 @@ def _historial(semanas: list[dict], meta: int | None) -> list[dict]:
     ]
 
 
+def _legible(variable: str) -> str:
+    """'demora_en_empezar_a_pagar' → 'demora en empezar a pagar'; 'sin_dato:x' → 'sin dato de x'."""
+    if variable.startswith("sin_dato:"):
+        return "sin dato de " + _legible(variable.split(":", 1)[1])
+    return variable.replace("_", " ").strip()
+
+
+def _suben(contribuciones: dict, n: int = 3) -> list[tuple[str, float]]:
+    """Las variables que MÁS SUBEN el riesgo (aporte positivo), de mayor a menor."""
+    pos = [(k, float(v)) for k, v in contribuciones.items() if float(v) > 0]
+    return sorted(pos, key=lambda kv: -kv[1])[:n]
+
+
 def _motivo_del_modelo(contribuciones: dict) -> str:
-    """Sin explicación del agente: el motivo del modelo (variables que más suben el riesgo)."""
-    top = sorted(contribuciones.items(), key=lambda kv: -abs(float(kv[1])))[:3]
+    """Sin explicación del agente: el motivo del modelo en palabras (lo que más sube el riesgo)."""
+    top = [_legible(k) for k, _ in _suben(contribuciones)]
     if not top:
-        return "Sin explicación disponible para este corte."
-    return "Motivo del modelo: " + ", ".join(f"{k} ({float(v):+.2f})" for k, v in top) + "."
+        return "El modelo no encontró señales que suban el riesgo en este corte."
+    lista = top[0] if len(top) == 1 else ", ".join(top[:-1]) + " y " + top[-1]
+    return f"Lo que más sube el riesgo según el modelo: {lista}."
 
 
 def _evidencias(reco: dict, f: dict) -> list[str]:
     evidencias = reco.get("evidencias")
     if isinstance(evidencias, list) and evidencias:
         return [str(e) for e in evidencias]
-    tags = [f"{k} {float(v):+.2f}" for k, v in sorted(
-        f["feature_contributions"].items(), key=lambda kv: -abs(float(kv[1])))[:3]]
+    tags = [_legible(k).capitalize() for k, _ in _suben(f["feature_contributions"])]
+    if f.get("estado_cartera") == "en_mora":
+        tags.append("Ya en mora: en gestión")
     if f["gps_coverage_7d"] is not None:
         tags.append(f"GPS {round(float(f['gps_coverage_7d']) * 100)}% cobertura")
     if f["estado_senal"] == "sin_senal":

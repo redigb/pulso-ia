@@ -1,4 +1,4 @@
-import { DATOS_GPS, ENTREGABLES, VALIDACION, pct } from "@/lib/modelFacts";
+import { ENTREGABLES, VALIDACION, pct } from "@/lib/modelFacts";
 import { formatFechaCorte, formatInt, formatPct, type PublicStats } from "@/lib/publicStats";
 
 /**
@@ -12,9 +12,9 @@ type Item = { label: string; tone: "cyan" | "yellow"; live?: boolean };
 /** Cifras del modelo (lib/modelFacts): no dependen de la API. */
 const MODELO: Item[] = [
   { label: `RECALL@20% CUOTAS (E2) · ${pct(ENTREGABLES[1].recallTest)}%`, tone: "yellow" },
-  { label: `E1 CONTRATOS · ${pct(ENTREGABLES[0].recallTest)}% = TECHO`, tone: "cyan" },
-  { label: `${formatInt(VALIDACION.antiFugaChecks)} CHEQUEOS ANTI-FUGA · ${VALIDACION.antiFugaDiscrepancias} FALLAS`, tone: "cyan" },
-  { label: `${DATOS_GPS.puntos.toUpperCase()} PUNTOS GPS`, tone: "cyan" },
+  { label: `RECALL@20% CONTRATOS (E1) · ${pct(ENTREGABLES[0].recallTest)}%`, tone: "cyan" },
+  { label: `${VALIDACION.cortesPrueba} CORTES DE PRUEBA SIN FUGA`, tone: "cyan" },
+  { label: `${formatInt(VALIDACION.cuotasBacktest)} CUOTAS EN BACKTEST`, tone: "cyan" },
 ];
 
 const FALLBACK: Item[] = [

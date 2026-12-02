@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { RotateCcw, Zap } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import {
   DEFAULT_POLICY,
   SIMULATED_POLICY,
@@ -18,10 +19,13 @@ type Props = {
   total: number;
   movedCount: number;
   onChange: (next: LegoPolicyConfig) => void;
+  /** Datos en vivo: el modelo no usa GPS en el puntaje, así que los pesos no tienen efecto
+   *  y se muestran desactivados con el motivo. */
+  live?: boolean;
 };
 
 /** Reglas Lego: cada control recalcula el ranking con lib/risk.ts en vivo. */
-export function LegoRulesPanel({ id, policy, total, movedCount, onChange }: Props) {
+export function LegoRulesPanel({ id, policy, total, movedCount, onChange, live = false }: Props) {
   const set = (patch: Partial<LegoPolicyConfig>) => onChange({ ...policy, ...patch });
   const isBase = policiesEqual(policy, DEFAULT_POLICY);
   const isSimulated = policiesEqual(policy, SIMULATED_POLICY);
@@ -65,8 +69,10 @@ export function LegoRulesPanel({ id, policy, total, movedCount, onChange }: Prop
 
       {isSimulated && (
         <p className="border-b border-line bg-risk-high-bg px-5 py-2.5 text-[14px] text-ink">
-          <span className="font-semibold">Escenario simulado:</span> las aplicaciones bajan tarifas. Movilidad
-          pesa 70%, el umbral de caída baja a −25%, la capacidad sube a 30% y se priorizan motos eléctricas.
+          <span className="font-semibold">Escenario simulado:</span> las aplicaciones bajan tarifas.{" "}
+          {live
+            ? "El umbral de caída baja a −25 % y la capacidad sube a 30 %."
+            : "Movilidad pesa 70%, el umbral de caída baja a −25% y la capacidad sube a 30%."}
         </p>
       )}
 
@@ -89,8 +95,12 @@ export function LegoRulesPanel({ id, policy, total, movedCount, onChange }: Prop
           </p>
         </Control>
 
-        <Control label="Peso movilidad GPS vs. pagos" value={`${policy.pesoMovilidad} / ${policy.pesoPagos}`}>
+        <Control
+          label="Peso movilidad GPS vs. pagos"
+          value={live ? "No aplica" : `${policy.pesoMovilidad} / ${policy.pesoPagos}`}
+        >
           <Slider
+            disabled={live}
             aria-label="Peso de movilidad GPS; el peso de pagos es el complemento"
             min={0}
             max={100}
@@ -98,6 +108,7 @@ export function LegoRulesPanel({ id, policy, total, movedCount, onChange }: Prop
             value={[policy.pesoMovilidad]}
             onValueChange={([v]) => set({ pesoMovilidad: v, pesoPagos: 100 - v })}
           />
+          {!live && (<>
           <div className="mt-2.5 flex h-1.5 overflow-hidden rounded-full" aria-hidden="true">
             <span
               className="bg-brand-cyan transition-[width] duration-200 ease-out"
@@ -109,6 +120,12 @@ export function LegoRulesPanel({ id, policy, total, movedCount, onChange }: Prop
             <span>Movilidad {policy.pesoMovilidad}%</span>
             <span>Pagos {policy.pesoPagos}%</span>
           </div>
+          </>)}
+          {live && (
+            <p className="mt-2 text-[12px] leading-[1.45] text-ink-muted">
+              El modelo puntúa con el historial de pagos; el GPS se usa como evidencia y en las reglas de abajo.
+            </p>
+          )}
         </Control>
 
         <Control label="Umbral caída de actividad" value={`${policy.umbralCaidaActividadPct}%`.replace("-", "−")}>
@@ -130,13 +147,6 @@ export function LegoRulesPanel({ id, policy, total, movedCount, onChange }: Prop
             hint="Apagado: sin señal ≠ inactividad"
             checked={policy.tratarSinSenalComoRiesgo}
             onChange={(v) => set({ tratarSinSenalComoRiesgo: v })}
-          />
-          <SwitchRow
-            id={`${id}-motos`}
-            label="Priorizar motos eléctricas"
-            hint="+8 puntos de riesgo"
-            checked={policy.priorizarMotosElectricas}
-            onChange={(v) => set({ priorizarMotosElectricas: v })}
           />
         </div>
       </div>
@@ -171,20 +181,22 @@ function SwitchRow({
   hint,
   checked,
   onChange,
+  disabled = false,
 }: {
   id: string;
   label: string;
   hint: string;
   checked: boolean;
   onChange: (v: boolean) => void;
+  disabled?: boolean;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3">
-      <label htmlFor={id} className="cursor-pointer">
+    <div className={cn("flex items-start justify-between gap-3", disabled && "opacity-60")}>
+      <label htmlFor={id} className={disabled ? "cursor-default" : "cursor-pointer"}>
         <span className="block text-[14px] font-medium text-ink">{label}</span>
         <span className="block text-[12px] text-ink-muted">{hint}</span>
       </label>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} className="mt-0.5" />
+      <Switch id={id} checked={checked && !disabled} disabled={disabled} onCheckedChange={onChange} className="mt-0.5" />
     </div>
   );
 }

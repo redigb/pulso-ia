@@ -36,7 +36,7 @@ REQUERIDOS = {
     "weeklyActivityHistory": list, "agentReason": str, "agentEvidenceTags": list,
     "agentSuggestedAction": str, "whatsappDraft": str, "workflowStatus": str,
 }
-OPCIONALES = {"agreement": dict, "techSupport": dict}
+OPCIONALES = {"agreement": dict, "techSupport": dict, "model": dict}
 SEMANA = {"week": str, "km": int, "meta": int, "gpsPct": int}
 ACUERDO = {"amount": (int, float), "promiseDate": str, "followUpDate": str, "note": str}
 SOPORTE = {"faultType": str, "driverConfirmed": bool, "note": str}

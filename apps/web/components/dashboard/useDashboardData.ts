@@ -1,7 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Agreement, ContractAlert, TechSupport, WeekId, WeekOption } from "@/data/mockContracts";
+import {
+  WEEKS,
+  mockContracts,
+  mockZoneMap,
+  type Agreement,
+  type ContractAlert,
+  type TechSupport,
+  type WeekId,
+  type WeekOption,
+} from "@/data/mockContracts";
 import * as api from "@/lib/api";
 import { ApiError, type MapaZonas, type Usuario } from "@/lib/api";
 import { portfolioWeeks } from "@/lib/risk";
@@ -12,8 +21,9 @@ export interface CutOption extends WeekOption {
 }
 
 /**
- * En qué punto está el panel. Nunca se muestran datos inventados: si algo no cargó, la vista lo
- * dice y ofrece cómo seguir.
+ * En qué punto está el panel. Con sesión nunca se muestran datos inventados: si algo no cargó, la
+ * vista lo dice y ofrece cómo seguir. La única excepción es el modo demo, que el usuario elige y
+ * que se rotula como datos ficticios en todo momento.
  *   anon     → sin sesión: pantalla de acceso.
  *   loading  → con sesión, pidiendo cortes o la corrida.
  *   no-cut   → con sesión, pero el servidor todavía no publica ninguna corrida del modelo.
@@ -23,6 +33,12 @@ export interface CutOption extends WeekOption {
 export type DataStatus = "anon" | "loading" | "no-cut" | "error" | "ready";
 
 const NO_CUT: CutOption = { id: "", label: "—", date: "—" };
+
+/** Usuario del modo demo: supervisor, para recorrer ranking, ficha, reglas y modelo. */
+export const DEMO_USER: Usuario = { id: -1, email: "demo@pulso.local", nombre: "Demo", rol: "supervisor" };
+
+/** Cortes de la demo, del más reciente al más antiguo (como GET /cortes). */
+const DEMO_CUTS: CutOption[] = [...WEEKS].reverse();
 
 const describe = (e: unknown) => (e instanceof Error && e.message ? e.message : "Error inesperado de la API.");
 
@@ -39,12 +55,15 @@ export function useDashboardData() {
   const [error, setError] = useState("");
   /** Retomando una sesión guardada en la pestaña (al montar). */
   const [restoring, setRestoring] = useState(false);
+  /** Modo demo: datos ficticios locales, sin servidor. Siempre se avisa en pantalla. */
+  const [demo, setDemo] = useState(false);
   const request = useRef(0);
   const hasData = useRef(false);
 
   const signOut = useCallback((message = "") => {
     request.current++;
     hasData.current = false;
+    setDemo(false);
     setUser(null);
     setStatus("anon");
     setCuts([]);
@@ -184,6 +203,21 @@ export function useDashboardData() {
     return () => window.clearInterval(timer);
   }, [status, user, goLive]);
 
+  /** Entra sin servidor con la cartera ficticia de data/mockContracts.ts. */
+  const enterDemo = useCallback(() => {
+    request.current++;
+    hasData.current = true;
+    setDemo(true);
+    setUser(DEMO_USER);
+    setCuts(DEMO_CUTS);
+    setCutId(DEMO_CUTS[0].id);
+    setContracts(structuredClone(mockContracts));
+    setZones(structuredClone(mockZoneMap));
+    setLoading(false);
+    setError("");
+    setStatus("ready");
+  }, []);
+
   const login = useCallback(
     async (email: string, password: string) => {
       const u = await api.login(email, password); // los errores los muestra el formulario
@@ -193,38 +227,57 @@ export function useDashboardData() {
   );
 
   const logout = useCallback(async () => {
-    await api.logout().catch(() => undefined);
+    if (!demo) await api.logout().catch(() => undefined);
     signOut();
-  }, [signOut]);
+  }, [demo, signOut]);
 
   const selectCut = useCallback(
     (id: string) => {
       setCutId(id);
+      if (demo) return; // la demo recalcula el ranking con el corte elegido, sin red
       const runId = cuts.find((c) => c.id === id)?.runId;
       if (runId !== undefined) void loadRun(runId);
     },
-    [cuts, loadRun],
+    [demo, cuts, loadRun],
   );
 
   const retry = useCallback(() => {
+    if (demo) return;
     const runId = cuts.find((c) => c.id === cutId)?.runId;
     if (status === "ready" && runId !== undefined) void loadRun(runId);
     else if (user) void goLive(user);
-  }, [status, cuts, cutId, user, loadRun, goLive]);
+  }, [demo, status, cuts, cutId, user, loadRun, goLive]);
 
   const ready = status === "ready";
   const cut = cuts.find((c) => c.id === cutId) ?? cuts[0] ?? NO_CUT;
   const runId = ready ? cut.runId : undefined;
-  // El motor corre sobre la última semana del historial que devolvió la corrida.
-  const engineCut: WeekId = portfolioWeeks(contracts).at(-1) ?? cut.label;
+  // El motor corre sobre la última semana del historial que devolvió la corrida; en la demo,
+  // sobre el corte elegido (el historial ficticio cubre varias semanas).
+  const engineCut: WeekId = demo ? cut.id : (portfolioWeeks(contracts).at(-1) ?? cut.label);
+  const isLatestCut = !demo || cut.id === DEMO_CUTS[0].id;
 
   const patch = (id: string, next: Partial<ContractAlert>) =>
     setContracts((prev) => prev.map((c) => (c.contractId === id ? { ...c, ...next } : c)));
   const replace = (next: ContractAlert) =>
     setContracts((prev) => prev.map((c) => (c.contractId === next.contractId ? next : c)));
 
+  /** Acciones de la demo: solo cambian el estado local (nada se guarda ni se envía). */
+  const demoActions = {
+    async approve(contract: ContractAlert, draft: string) {
+      patch(contract.contractId, { whatsappDraft: draft, workflowStatus: "MENSAJE_APROBADO" });
+    },
+    async agreement(contract: ContractAlert, agreement: Agreement) {
+      patch(contract.contractId, { agreement, workflowStatus: "ACUERDO" });
+    },
+    async techSupport(contract: ContractAlert, support: TechSupport) {
+      if (!support.driverConfirmed) throw new Error("Confirma la avería con el conductor antes de derivar al taller.");
+      patch(contract.contractId, { techSupport: support, workflowStatus: "SOPORTE_TECNICO" });
+    },
+    async closed() {},
+  };
+
   /** Acciones de la ficha: van a la API y reemplazan el contrato con lo que devuelve. */
-  const actions = {
+  const apiActions = {
     async approve(contract: ContractAlert, draft: string) {
       try {
         const res = await api.approveMessage(contract.contractId, draft, runId);
@@ -258,18 +311,21 @@ export function useDashboardData() {
     },
   };
 
+  const actions = demo ? demoActions : apiActions;
+
   return {
     status,
+    demo,
     ready,
     user,
     cuts,
     cut,
     engineCut,
     /** El diagnóstico del agente corresponde al corte cargado. */
-    isLatestCut: true,
+    isLatestCut,
     diagnosisCut: cut.label,
     /** Cambia con la corrida cargada: para limpiar estado local. */
-    dataKey: `run-${runId ?? "none"}`,
+    dataKey: demo ? "demo" : `run-${runId ?? "none"}`,
     runId,
     contracts,
     zones,
@@ -277,6 +333,7 @@ export function useDashboardData() {
     restoring,
     error,
     login,
+    enterDemo,
     logout,
     selectCut,
     retry,

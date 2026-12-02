@@ -31,7 +31,7 @@ const MODULES: { n: string; title: string; body: string; icon: Icon; accent: "cy
   {
     n: "01",
     title: "Lista priorizada",
-    body: "Contratos críticos ordenados por score híbrido.",
+    body: "Contratos ordenados por la probabilidad de atraso del modelo.",
     icon: ListOrdered,
     accent: "cyan",
     offset: "lg:mt-0",
@@ -67,13 +67,15 @@ type GateProps = {
   busy: boolean;
   error: string;
   onLogin: (email: string, password: string) => Promise<void>;
+  /** Entra al panel con datos ficticios, sin servidor (para presentar la idea). */
+  onDemo: () => void;
 };
 
 /**
  * Pantalla de acceso del panel: se muestra mientras no hay sesión con la API.
  * Cada persona entra con su propia cuenta y ve lo que su rol permite. Bloque protagonista con módulos recortados en las esquinas + las 4 vistas que se desbloquean.
  */
-export function ConnectGate({ busy, error, onLogin }: GateProps) {
+export function ConnectGate({ busy, error, onLogin, onDemo }: GateProps) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -160,7 +162,16 @@ export function ConnectGate({ busy, error, onLogin }: GateProps) {
                     </>
                   )}
                 </button>
+                <button
+                  type="button"
+                  onClick={onDemo}
+                  disabled={busy}
+                  className="inline-flex min-h-14 items-center gap-2 rounded-2xl border border-white/25 px-6 text-[16px] font-semibold text-white transition-colors duration-150 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Ver demo
+                </button>
               </div>
+              <p className="mt-3 text-[13px] text-white/55">La demo usa una cartera ficticia: nada se guarda ni se envía.</p>
 
               {(error || !API_ENABLED) && (
                 <p role="alert" className="mt-5 flex max-w-[52ch] items-start gap-2 text-[14px] text-[#FFD000]">

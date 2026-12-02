@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Check, ChevronDown, Menu, RotateCcw, ScanSearch } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Activity, AlertTriangle, Check, ChevronDown, FlaskRound, Handshake, LogOut, Menu, RotateCcw, ScanSearch } from "lucide-react";
+import { Tabs as TabsPrimitive } from "radix-ui";
 import { PulseLogo } from "@/components/brand/PulseLogo";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import type { Agreement, TechSupport } from "@/data/mockContracts";
@@ -23,31 +24,40 @@ import { InvestigatorPanel } from "./InvestigatorPanel";
 import { KpiRow, type Period } from "./KpiRow";
 import { LegoRulesPanel } from "./LegoRulesPanel";
 import { PolicyPublishBar } from "./PolicyPublishBar";
-import { RISK_META, asProbability, evidenceOf, investigatorTitle, portfolioSeries, riskLevel } from "./presenters";
+import { RISK_META, evidenceOf, investigatorTitle, portfolioSeries, riskLevel } from "./presenters";
 import { PriorityTable } from "./PriorityTable";
 import { RiskDistribution } from "./RiskDistribution";
-import { MobileTabBar, SidebarNav, VIEW_LABEL, type DashboardView } from "./Sidebar";
-import { AgendaPanel } from "./AgendaPanel";
+import { MobileTabBar, SidebarNav, VIEW_LABEL, canSee, type DashboardView } from "./Sidebar";
+import { AgendaPanel, GestionForm } from "./AgendaPanel";
 import { CuotasPanel } from "./CuotasPanel";
+import { OnboardingTour, recorridoVisto } from "./OnboardingTour";
 import { ModelPanel } from "./ModelPanel";
+import { ModelResultCard, RoleGuide } from "./RoleGuide";
 import { UsersPanel } from "./UsersPanel";
 import { useDashboardData } from "./useDashboardData";
 import { ZoneMap } from "./ZoneMap";
 
 const VIEW_INTRO: Record<DashboardView, string> = {
   resumen: "",
-  risk: "Ranking por contrato (E1, horizonte de 14 días) con el corte de capacidad de la política activa.",
+  risk: "Ranking por contrato (E1): ¿qué contratos tendrán una cuota atrasada en los próximos 14 días? Incluye los que ya están en mora. Para actuar cuota por cuota antes del vencimiento, usa Cuotas por vencer (E2).",
   cuotas:
-    "E2: qué cuota va a fallar y cuándo. Probabilidad de pagar con 7+ días de atraso o seguir impaga al 30/11, empezando por quienes hoy pagan bien.",
+    "E2: qué cuota va a fallar y cuándo, entre clientes que no están en mora. Es otra pregunta que el ranking por contrato (E1): un contrato puede no estar arriba en el ranking y tener una cuota en riesgo aquí.",
   zones: "Dónde opera la cartera de día: un círculo por zona de ~11 km con sus alertas priorizadas.",
-  mobility: "Huella semanal del vehículo: kilómetros, meta y cobertura GPS hasta el corte.",
-  investigator: "Evidencia, explicación y siguiente acción del contrato. Todo pasa por revisión humana.",
-  policy: "Ajusta las Reglas Lego y mira cómo cambian el ranking y la distribución al instante.",
+  investigator: "Ficha del contrato: puntaje, evidencia, movilidad y siguiente acción. Todo pasa por revisión humana.",
+  policy: "Ajusta las Reglas Lego, mira con el motor del servidor qué contratos entran y salen de la cola, y publica. Solo supervisor y administrador.",
   model: "Qué predice cada entregable del reto, cómo rindió en test (Recall@20%) y qué falta confirmar.",
-  agenda: "Acuerdos de pago por revisar y registro de cada contacto con el cliente.",
+  agenda: "Acuerdos de pago por revisar. Cada contacto nuevo se registra desde la ficha del contrato.",
   users: "Invita a tu equipo y define qué puede hacer cada persona. Los cambios aplican al instante.",
   config: "Corte del modelo, política activa y sesión.",
 };
+
+/** Pestañas de la ficha del contrato. La huella de movilidad vive aquí, no en el menú. */
+type FichaTab = "evidencia" | "movilidad" | "gestion";
+const FICHA_TABS: { id: FichaTab; label: string; icon: typeof Activity }[] = [
+  { id: "evidencia", label: "Evidencia y agente", icon: ScanSearch },
+  { id: "movilidad", label: "Movilidad", icon: Activity },
+  { id: "gestion", label: "Acuerdo y apoyo técnico", icon: Handshake },
+];
 
 export function OperationsDashboard() {
   const data = useDashboardData();
@@ -58,15 +68,12 @@ export function OperationsDashboard() {
   const [period, setPeriod] = useState<Period>("semana");
   const [requestedView, setView] = useState<DashboardView>("resumen");
   // Si el rol no permite la vista (p. ej. se cerró la sesión del admin y entró un analista), volvemos al resumen.
-  const view: DashboardView =
-    (requestedView === "users" && !puede(data.user, "gestionarUsuarios")) ||
-    (requestedView === "agenda" && !puede(data.user, "operar"))
-      ? "resumen"
-      : requestedView;
+  const view: DashboardView = canSee(requestedView, data.user) ? requestedView : "resumen";
   const [filter, setFilter] = useState<AlertFilter>("todos");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [fichaTab, setFichaTab] = useState<FichaTab>("evidencia");
   const [focusTarget, setFocusTarget] = useState<{ el: "panel" | "profile"; tick: number } | null>(null);
 
   const panelRef = useRef<HTMLHeadingElement>(null);
@@ -99,14 +106,28 @@ export function OperationsDashboard() {
 
   const focus = (el: "panel" | "profile") => setFocusTarget((f) => ({ el, tick: (f?.tick ?? 0) + 1 }));
 
+  // Recorrido guiado: la primera vez que cada usuario entra (o cuando lo pide en Configuración).
+  const [tourPedido, setTourPedido] = useState(false);
+  const [, setTourCerrado] = useState(0);
+  const tourAbierto = Boolean(data.user) && (tourPedido || !recorridoVisto(data.user!));
+  const tourNavigate = useCallback((v: DashboardView) => {
+    setView(v);
+    window.scrollTo({ top: 0 });
+  }, []);
+  const cerrarTour = useCallback(() => {
+    setTourPedido(false);
+    setTourCerrado((n) => n + 1);
+  }, []);
+
   const navigate = (v: DashboardView) => {
     setView(v);
     setMenuOpen(false);
     window.scrollTo({ top: 0 });
   };
 
-  const openContract = (id: string, v: DashboardView) => {
+  const openContract = (id: string, v: DashboardView, tab: FichaTab = "evidencia") => {
     setSelectedId(id);
+    setFichaTab(tab);
     setView(v);
     focus("profile");
   };
@@ -125,8 +146,8 @@ export function OperationsDashboard() {
 
   const subtitle = (
     <p className="tabular mt-1 flex items-center gap-2 text-[14px] text-ink-muted">
-      <span className="size-2 rounded-full bg-brand-cyan" aria-hidden="true" />
-      Datos en vivo · corte {cutWeek.label} · {cutWeek.date} · {contracts.length} contratos · E1 por contrato, horizonte
+      <span className={cn("size-2 rounded-full", data.demo ? "bg-brand-yellow" : "bg-brand-cyan")} aria-hidden="true" />
+      {data.demo ? "Datos ficticios de demostración" : "Datos en vivo"} · corte {cutWeek.label} · {cutWeek.date} · {contracts.length} contratos · E1 por contrato, horizonte
       de 14 días
     </p>
   );
@@ -135,13 +156,13 @@ export function OperationsDashboard() {
     <ContractPicker
       ranked={ranked}
       value={selected.contract.contractId}
-      onChange={(id) => openContract(id, v)}
+      onChange={(id) => openContract(id, v, fichaTab)}
     />
   );
 
   /** Vistas que solo existen con una corrida del modelo cargada. */
   const needsRun =
-    view === "resumen" || view === "risk" || view === "zones" || view === "mobility" || view === "investigator";
+    view === "resumen" || view === "risk" || view === "zones" || view === "investigator";
   const unavailable =
     data.status === "ready" ? null : (
       <DataUnavailable
@@ -150,7 +171,7 @@ export function OperationsDashboard() {
         busy={data.loading}
         onRetry={data.retry}
         onAgenda={puede(data.user, "operar") ? () => navigate("agenda") : undefined}
-        onModel={() => navigate("model")}
+        onModel={canSee("model", data.user) ? () => navigate("model") : undefined}
         shape={view === "risk" ? "table" : view === "zones" ? "map" : view === "resumen" ? "dashboard" : "detail"}
       />
     );
@@ -191,7 +212,8 @@ export function OperationsDashboard() {
             subtitle={subtitle}
             actions={
               <>
-                <PeriodSelector value={period} onChange={setPeriod} />
+                {/* En vivo hay una sola corrida: no hay semanas que comparar. */}
+                {!contracts.some((c) => c.model) && <PeriodSelector value={period} onChange={setPeriod} />}
                 <button
                   type="button"
                   onClick={() => {
@@ -206,15 +228,19 @@ export function OperationsDashboard() {
               </>
             }
           />
+          {data.user && <RoleGuide user={data.user} onNavigate={navigate} />}
           <KpiRow ranked={ranked} series={series} topPct={policy.capacidadTopPct} period={period} />
           <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]">
-            <PriorityTable
-              ranked={ranked}
-              policy={policy}
-              selectedId={selected.contract.contractId}
-              onSelect={selectOnSummary}
-              onSeeAll={() => navigate("risk")}
-            />
+            <div className="grid min-w-0 gap-4">
+              <PriorityTable
+                ranked={ranked}
+                policy={policy}
+                selectedId={selected.contract.contractId}
+                onSelect={selectOnSummary}
+                onSeeAll={() => navigate("risk")}
+              />
+              <ModelResultCard onModel={canSee("model", data.user) ? () => navigate("model") : undefined} />
+            </div>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
               <InvestigatorPanel
                 key={selected.contract.contractId}
@@ -222,7 +248,7 @@ export function OperationsDashboard() {
                 item={selected}
                 policy={policy}
                 onReview={() => openContract(selected.contract.contractId, "investigator")}
-                onViewContract={() => openContract(selected.contract.contractId, "mobility")}
+                onViewContract={() => openContract(selected.contract.contractId, "investigator", "movilidad")}
               />
               <RiskDistribution ranked={ranked} />
             </div>
@@ -268,16 +294,6 @@ export function OperationsDashboard() {
       );
       break;
 
-    case "mobility":
-      content = (
-        <>
-          <ViewHeader title={VIEW_LABEL.mobility} subtitle={<Intro view="mobility" />} actions={picker("mobility")} />
-          <ContractProfile ref={profileRef} item={selected} topPct={policy.capacidadTopPct} />
-          <MobilityFootprint item={selected} />
-        </>
-      );
-      break;
-
     case "investigator":
       content = (
         <>
@@ -287,32 +303,61 @@ export function OperationsDashboard() {
             actions={picker("investigator")}
           />
           <ContractProfile ref={profileRef} item={selected} topPct={policy.capacidadTopPct} />
-          <div className="grid items-start gap-4 xl:grid-cols-2">
-            <div className="space-y-4">
-              <EvidenceCard item={selected} policy={policy} />
-              <AgentExplainer
-                key={selected.contract.contractId}
+          <TabsPrimitive.Root value={fichaTab} onValueChange={(v) => setFichaTab(v as FichaTab)} className="space-y-4">
+            <TabsPrimitive.List
+              aria-label="Secciones de la ficha"
+              className="flex gap-1 overflow-x-auto rounded-[10px] border border-line bg-white p-1"
+            >
+              {FICHA_TABS.map((t) => (
+                <TabsPrimitive.Trigger
+                  key={t.id}
+                  value={t.id}
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-[8px] px-4 text-[14px] font-medium whitespace-nowrap text-ink-muted transition-colors duration-150 hover:text-ink data-[state=active]:bg-brand-navy data-[state=active]:text-white"
+                >
+                  <t.icon className="size-4" aria-hidden="true" />
+                  {t.label}
+                </TabsPrimitive.Trigger>
+              ))}
+            </TabsPrimitive.List>
+            <TabsPrimitive.Content value="evidencia" className="outline-none">
+              <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+                <EvidenceCard item={selected} policy={policy} />
+                <AgentExplainer
+                  key={selected.contract.contractId}
+                  item={selected}
+                  approved={isApproved(selected.contract.contractId)}
+                  isCurrentCut={data.isLatestCut}
+                  diagnosisCut={data.diagnosisCut}
+                  onApprove={onApprove}
+                />
+              </div>
+            </TabsPrimitive.Content>
+            <TabsPrimitive.Content value="movilidad" className="outline-none">
+              <MobilityFootprint item={selected} />
+            </TabsPrimitive.Content>
+            <TabsPrimitive.Content value="gestion" className="space-y-4 outline-none">
+              <ManagerActions
+                // Al cerrar un soporte o un acuerdo desde el expediente, el formulario vuelve a quedar libre.
+                key={`${selected.contract.contractId}-actions-${Boolean(selected.contract.agreement)}-${Boolean(selected.contract.techSupport)}`}
                 item={selected}
-                approved={isApproved(selected.contract.contractId)}
-                isCurrentCut={data.isLatestCut}
-                diagnosisCut={data.diagnosisCut}
-                onApprove={onApprove}
+                onAgreement={(agreement: Agreement) => data.actions.agreement(selected.contract, agreement)}
+                onTechSupport={(techSupport: TechSupport) => data.actions.techSupport(selected.contract, techSupport)}
               />
-            </div>
-            <ManagerActions
-              // Al cerrar un soporte o un acuerdo desde el expediente, el formulario vuelve a quedar libre.
-              key={`${selected.contract.contractId}-actions-${Boolean(selected.contract.agreement)}-${Boolean(selected.contract.techSupport)}`}
-              item={selected}
-              onAgreement={(agreement: Agreement) => data.actions.agreement(selected.contract, agreement)}
-              onTechSupport={(techSupport: TechSupport) => data.actions.techSupport(selected.contract, techSupport)}
-            />
-          </div>
-          <ContractRecord
-            key={`${data.dataKey}:${selected.contract.contractId}`}
-            contract={selected.contract}
-            runId={data.runId}
-            onClosed={() => data.actions.closed(selected.contract)}
-          />
+              {data.demo ? (
+                <DemoNotice what="El registro de contactos y el expediente (cuotas, GPS de 28 días e historial)" />
+              ) : (
+                <>
+                  <ContactCard key={`${selected.contract.contractId}-contacto`} clientCode={selected.contract.contractId} />
+                  <ContractRecord
+                    key={`${data.dataKey}:${selected.contract.contractId}`}
+                    contract={selected.contract}
+                    runId={data.runId}
+                    onClosed={() => data.actions.closed(selected.contract)}
+                  />
+                </>
+              )}
+            </TabsPrimitive.Content>
+          </TabsPrimitive.Root>
         </>
       );
       break;
@@ -339,25 +384,30 @@ export function OperationsDashboard() {
             total={contracts.length}
             movedCount={movedCount}
             onChange={setPolicy}
+            live={contracts.some((c) => c.model)}
           />
-          <PolicyPublishBar user={data.user} policy={policy} onLoad={setPolicy} runId={data.runId} />
+          {data.demo ? (
+            <DemoNotice what="Publicar las reglas para todo el equipo" />
+          ) : (
+            <PolicyPublishBar
+              user={data.user}
+              policy={policy}
+              onLoad={setPolicy}
+              runId={data.runId}
+              live={contracts.some((c) => c.model)}
+            />
+          )}
           {unavailable ??
             (selected && (
-              <>
-                <KpiRow ranked={ranked} series={series} topPct={policy.capacidadTopPct} period={period} />
-                <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]">
-                  <PriorityTable
-                    ranked={ranked}
-                    policy={policy}
-                    selectedId={selected.contract.contractId}
-                    limit={Math.max(5, prioritized)}
-                    title="Ranking con la política activa"
-                    onSelect={(id) => openContract(id, "investigator")}
-                    onSeeAll={() => navigate("risk")}
-                  />
-                  <RiskDistribution ranked={ranked} />
-                </div>
-              </>
+              <PriorityTable
+                ranked={ranked}
+                policy={policy}
+                selectedId={selected.contract.contractId}
+                limit={Math.max(5, prioritized)}
+                title="Cola con estos controles"
+                onSelect={(id) => openContract(id, "investigator")}
+                onSeeAll={() => navigate("risk")}
+              />
             ))}
         </>
       );
@@ -367,7 +417,15 @@ export function OperationsDashboard() {
       content = (
         <>
           <ViewHeader title={VIEW_LABEL.agenda} subtitle={<Intro view="agenda" />} />
-          {data.user && <AgendaPanel me={data.user} />}
+          {data.demo ? (
+            <DemoNotice what="La agenda de acuerdos" />
+          ) : data.user && (
+            <AgendaPanel
+              me={data.user}
+              canOpen={(id) => contracts.some((c) => c.contractId === id)}
+              onOpenContract={(id) => openContract(id, "investigator", "gestion")}
+            />
+          )}
         </>
       );
       break;
@@ -385,7 +443,9 @@ export function OperationsDashboard() {
       content = (
         <>
           <ViewHeader title={VIEW_LABEL.cuotas} subtitle={<Intro view="cuotas" />} />
-          {data.user && (
+          {data.demo ? (
+            <DemoNotice what="El riesgo por cuota (E2)" />
+          ) : data.user && (
             <CuotasPanel
               canOpen={(id) => contracts.some((c) => c.contractId === id)}
               onOpenContract={(id) => openContract(id, "investigator")}
@@ -439,8 +499,8 @@ export function OperationsDashboard() {
               title="Política activa"
               hint={
                 policiesEqual(policy, DEFAULT_POLICY)
-                  ? "Política base. Se ajusta en Policy Lab."
-                  : "Política modificada en Policy Lab durante esta sesión."
+                  ? "Política base. Se ajusta en Reglas de priorización."
+                  : "Política modificada en Reglas de priorización durante esta sesión."
               }
               control={
                 <button
@@ -456,9 +516,9 @@ export function OperationsDashboard() {
             />
             <SettingRow
               title="Entregable del panel"
-              hint="E1 · un riesgo por contrato: la cuota de las próximas 2 semanas vence sin cubrirse. Top 20 % redondeado hacia arriba (k = 99 de 492), pendiente de confirmar con Millennium. E2 (por cuota) está en Cuotas por vencer."
+              hint="E1 · riesgo por contrato (horizonte de 14 días) y E2 · riesgo por cuota (en Cuotas por vencer). Top 20 % redondeado hacia arriba: 99 de 492 contratos y 141 de 702 cuotas."
               control={
-                <button
+                canSee("model", data.user) && <button
                   type="button"
                   onClick={() => navigate("model")}
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-[8px] border border-line bg-white px-4 text-[14px] font-semibold text-ink hover:bg-surface"
@@ -470,13 +530,28 @@ export function OperationsDashboard() {
             <SettingRow
               title="Fuente de datos"
               hint={
-                data.ready
+                data.demo
+                  ? `Modo demo: ${contracts.length} contratos ficticios. Nada se guarda ni se envía.`
+                  : data.ready
                   ? `${contracts.length} contratos en la corrida ${cutWeek.label}. Sesión de ${data.user?.nombre ?? "—"}.`
                   : data.status === "no-cut"
                     ? "Conectado al servidor. Aún no hay corridas del modelo publicadas."
                     : data.status === "error"
                       ? `El servidor no respondió: ${data.error || "motivo desconocido"}.`
                       : "Cargando datos del servidor…"
+              }
+            />
+            <SettingRow
+              title="Recorrido guiado"
+              hint="Vuelve a ver para qué sirve cada vista que tu rol puede usar, cómo se usa y qué mide."
+              control={
+                <button
+                  type="button"
+                  onClick={() => setTourPedido(true)}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-[8px] border border-line bg-white px-4 text-[14px] font-semibold text-ink hover:bg-surface"
+                >
+                  Ver recorrido
+                </button>
               }
             />
             <SettingRow
@@ -489,9 +564,16 @@ export function OperationsDashboard() {
       break;
   }
 
-  // Sin sesión: pantalla de acceso. El panel nunca se muestra con datos inventados.
+  // Sin sesión: pantalla de acceso. Datos ficticios solo si se eligió el modo demo (rotulado).
   if (data.status === "anon" || !data.user) {
-    return <ConnectGate busy={data.restoring || data.loading} error={data.error} onLogin={data.login} />;
+    return (
+      <ConnectGate
+        busy={data.restoring || data.loading}
+        error={data.error}
+        onLogin={data.login}
+        onDemo={data.enterDemo}
+      />
+    );
   }
 
   return (
@@ -517,19 +599,27 @@ export function OperationsDashboard() {
       </header>
 
       <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-10">
-        <ApiConnectionBar
-          status={data.status}
-          user={data.user}
-          loading={data.loading}
-          error={data.error}
-          cutLabel={data.ready ? `${cutWeek.label} · ${cutWeek.date}` : undefined}
-          onLogout={() => void data.logout()}
-          onRetry={data.retry}
-        />
+        {data.demo ? (
+          <DemoBar cutLabel={`${cutWeek.label} · ${cutWeek.date}`} onExit={() => void data.logout()} />
+        ) : (
+          <ApiConnectionBar
+            status={data.status}
+            user={data.user}
+            loading={data.loading}
+            error={data.error}
+            cutLabel={data.ready ? `${cutWeek.label} · ${cutWeek.date}` : undefined}
+            onLogout={() => void data.logout()}
+            onRetry={data.retry}
+          />
+        )}
         {content}
       </main>
 
-      <MobileTabBar view={view} prioritized={prioritized} onNavigate={navigate} />
+      <MobileTabBar view={view} prioritized={prioritized} onNavigate={navigate} user={data.user} />
+
+      {tourAbierto && data.user && (
+        <OnboardingTour key={data.user.id} user={data.user} onNavigate={tourNavigate} onClose={cerrarTour} />
+      )}
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent side="left" className="w-[280px] max-w-[85vw] border-white/10 bg-brand-navy p-0 text-white lg:hidden">
@@ -605,7 +695,7 @@ function ContractPicker({
       >
         {ranked.map((r) => (
           <option key={r.contract.contractId} value={r.contract.contractId}>
-            #{r.rank} · {r.contract.contractId} · {RISK_META[riskLevel(r)].label} · {asProbability(r.finalRiskScore)}
+            #{r.rank} · {r.contract.contractId} · {RISK_META[riskLevel(r)].label} · {r.finalRiskScore} pts
           </option>
         ))}
       </select>
@@ -648,6 +738,71 @@ function EvidenceCard({ item, policy }: { item: ReturnType<typeof computePolicyR
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** Registro de un contacto desde la ficha. El acuerdo y la avería tienen su propio formulario arriba. */
+function ContactCard({ clientCode }: { clientCode: string }) {
+  const [notice, setNotice] = useState("");
+  return (
+    <section aria-labelledby="contacto-title" className="rounded-[12px] border border-line bg-white p-5">
+      <h3 id="contacto-title" className="text-[17px] font-semibold text-ink">
+        Registrar contacto
+      </h3>
+      <p className="mt-1 mb-4 text-[13px] text-ink-muted">
+        Anota cada llamada o mensaje con el cliente, aunque no conteste. Si hay acuerdo de pago o una avería, regístralo
+        en Acciones del gestor (arriba): así queda en la Agenda o se deriva al taller.
+      </p>
+      {notice && (
+        <p role="status" className="mb-4 flex items-center gap-2 rounded-[8px] bg-risk-low-bg px-3 py-2 text-[13px] text-ok">
+          <Check className="size-4" aria-hidden="true" />
+          {notice}
+        </p>
+      )}
+      <GestionForm
+        clientCode={clientCode}
+        resultados={["contactado", "no_contesta", "rechaza", "otro"]}
+        onSaved={(message) => setNotice(message)}
+      />
+    </section>
+  );
+}
+
+/** Franja del modo demo: deja claro que los datos son ficticios y cómo salir. */
+function DemoBar({ cutLabel, onExit }: { cutLabel: string; onExit: () => void }) {
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[10px] border border-brand-yellow bg-risk-high-bg px-4 py-2 text-[13px]"
+    >
+      <p className="flex min-w-0 items-center gap-2 text-ink">
+        <FlaskRound className="size-4 shrink-0 text-brand-navy" aria-hidden="true" />
+        <span>
+          <span className="font-semibold">Modo demo</span> · datos ficticios · corte {cutLabel}. Nada se guarda ni se
+          envía.
+        </span>
+      </p>
+      <button
+        type="button"
+        onClick={onExit}
+        className="inline-flex min-h-[32px] items-center gap-1.5 rounded-[6px] border border-line bg-white px-2.5 font-semibold text-ink hover:bg-surface"
+      >
+        <LogOut className="size-3.5" aria-hidden="true" />
+        Salir de la demo
+      </button>
+    </div>
+  );
+}
+
+/** Lo que solo existe con el servidor: en la demo se explica en vez de mostrar un error. */
+function DemoNotice({ what }: { what: string }) {
+  return (
+    <section className="rounded-[12px] border border-dashed border-line-strong bg-white px-6 py-10 text-center">
+      <p className="text-[16px] font-semibold text-ink">{what}: se lee del servidor</p>
+      <p className="mx-auto mt-1 max-w-[52ch] text-[14px] text-ink-muted">
+        En el modo demo no hay servidor. Inicia sesión con tu cuenta del equipo para verlo con datos reales.
+      </p>
     </section>
   );
 }

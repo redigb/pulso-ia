@@ -55,6 +55,23 @@ class TechSupport(Camel):
     note: str
 
 
+class SalidaModelo(Camel):
+    """Lo que calculó el servidor para este contrato: modelo + política activa (reglas Lego).
+    El panel ordena con esto en vez de recalcular el riesgo por su cuenta."""
+
+    probability: float = Field(ge=0, le=1, description="final_probability del modelo")
+    score: float = Field(ge=0, le=1, description="Probabilidad + ajustes de las reglas activas")
+    rank: int = Field(ge=1, description="Posición final en la lista")
+    prioritized: bool
+    excluded: bool = Field(description="Una regla lo saca de la cola (p. ej. ya en mora)")
+    rules_applied: list[str]
+    risk_level: Literal["low", "medium", "high"] | None
+    portfolio_status: Literal["al_dia", "en_mora"] | None
+    signal_state: Literal["normal", "sin_senal", "caida_actividad", "sin_datos"]
+    gps_coverage_7d: float | None
+    distance_ratio_7d_28d: float | None
+
+
 class ContractAlert(Camel):
     contract_id: str
     unit_id: str
@@ -75,6 +92,7 @@ class ContractAlert(Camel):
     workflow_status: WorkflowStatus
     agreement: Agreement | None = None  # se omite del JSON si no hay (opcional en TS)
     tech_support: TechSupport | None = None
+    model: SalidaModelo | None = None  # solo con datos de la API (opcional en TS)
 
 
 # --- entrada: acciones del panel -----------------------------------------------------------

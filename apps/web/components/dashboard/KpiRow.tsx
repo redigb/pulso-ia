@@ -30,6 +30,45 @@ export function KpiRow({ ranked, series, topPct, period }: Props) {
   const gpsDelta = now.avgGps - base.avgGps;
   const vs = `vs. ${base.week}`;
 
+  // En vivo hay una sola corrida del modelo: no hay semana anterior que comparar, así que se
+  // muestra lo que sí es real (en mora fuera de la cola, sin señal GPS) en vez de un "±0".
+  if (ranked.some((r) => r.contract.model)) {
+    const enMora = ranked.filter((r) => r.contract.model?.portfolioStatus === "en_mora").length;
+    const sinSenal = ranked.filter((r) => r.snapshot.gpsQualityStatus !== "CONFIABLE").length;
+    const avgGps = ranked.reduce((a, r) => a + r.snapshot.gpsCoveragePct, 0) / (total || 1);
+    const avgTop = top.reduce((a, r) => a + r.finalRiskScore, 0) / (top.length || 1);
+    return (
+      <KpiCards
+        cards={[
+          {
+            label: "Evaluados",
+            value: formatInt(total),
+            badge: `${formatInt(enMora)} en mora`,
+            badgeTone: "neutral",
+            badgeTitle: "Ya están en gestión: la política los deja fuera de la cola",
+            caption: `${formatInt(total - enMora)} al día · riesgo promedio ${Math.round(now.avgRisk)} pts`,
+          },
+          {
+            label: "Priorizados",
+            value: formatInt(top.length),
+            badge: `${topPct}%`,
+            badgeTone: "neutral",
+            badgeTitle: "Capacidad de gestión de la política",
+            caption: `${pending} ${pending === 1 ? "tarea abierta" : "tareas abiertas"} · riesgo medio ${Math.round(avgTop)} pts`,
+          },
+          {
+            label: "Cobertura GPS",
+            value: `${Math.round(avgGps)}%`,
+            badge: `${formatInt(sinSenal)} sin señal`,
+            badgeTone: sinSenal > 0 ? "down" : "neutral",
+            badgeTitle: "Cobertura < 50 % en los 7 días previos al corte",
+            caption: "Últimos 7 días al corte · sin señal ≠ inactividad",
+          },
+        ]}
+      />
+    );
+  }
+
   const cards = [
     {
       label: "Evaluados",
@@ -66,6 +105,22 @@ export function KpiRow({ ranked, series, topPct, period }: Props) {
     },
   ];
 
+  return <KpiCards cards={cards} />;
+}
+
+type Card = {
+  label: string;
+  value: string;
+  badge: string;
+  badgeTone: string;
+  badgeTitle: string;
+  caption: string;
+  color?: string;
+  values?: number[];
+  spark?: string;
+};
+
+function KpiCards({ cards }: { cards: Card[] }) {
   return (
     <dl className="grid gap-4 md:grid-cols-3">
       {cards.map((k) => (
@@ -88,7 +143,9 @@ export function KpiRow({ ranked, series, topPct, period }: Props) {
             </dd>
             <dd className="tabular mt-2 text-[13px] leading-[1.45] text-ink-muted">{k.caption}</dd>
           </div>
-          {k.values.length > 1 && <Sparkline values={k.values} color={k.color} label={k.spark} />}
+          {k.values && k.values.length > 1 && k.color && k.spark && (
+            <Sparkline values={k.values} color={k.color} label={k.spark} />
+          )}
         </div>
       ))}
     </dl>

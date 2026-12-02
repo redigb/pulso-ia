@@ -23,8 +23,8 @@ import {
   type PoliticaVersion,
   type Usuario,
 } from "@/lib/api";
-import { fromServerPolicy, matchesServer, toServerPolicy } from "@/lib/legoPolicy";
-import type { LegoPolicyConfig } from "@/lib/risk";
+import { fromServerPolicy, matchesServer, serverDiff, toServerPolicy } from "@/lib/legoPolicy";
+import { DEFAULT_POLICY, policiesEqual, type LegoPolicyConfig } from "@/lib/risk";
 
 type Props = {
   user: Usuario | null;
@@ -32,6 +32,8 @@ type Props = {
   onLoad: (next: LegoPolicyConfig) => void;
   /** Corrida cargada en el panel. Sin corrida no hay vista previa del servidor. */
   runId?: number;
+  /** Datos en vivo: los controles de pesos y motos ya vienen desactivados, sin nota de simulación. */
+  live?: boolean;
 };
 
 type Preview = { key: string; result: Simulacion | null; error: string | null };
@@ -66,7 +68,7 @@ const ROUNDING_LABEL: Record<Politica["rounding_rule"], string> = {
 };
 
 /** Versión activa de las Reglas Lego en el servidor y botón para publicar los controles actuales. */
-export function PolicyPublishBar({ user, policy, onLoad, runId }: Props) {
+export function PolicyPublishBar({ user, policy, onLoad, runId, live = false }: Props) {
   const [status, setStatus] = useState<Status>({ kind: "loading" });
   const [confirming, setConfirming] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -76,13 +78,22 @@ export function PolicyPublishBar({ user, policy, onLoad, runId }: Props) {
   const canPublish = puede(user, "editarPoliticas");
 
   // Carga inicial: el estado se actualiza en el callback de la petición, no dentro del efecto.
+  // Si nadie tocó los controles, arrancan en la versión publicada: así la vista no abre con
+  // "cambios sin publicar" que nadie hizo.
+  const untouched = policiesEqual(policy, DEFAULT_POLICY);
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    void fetchStatus().then((next) => !cancelled && setStatus(next));
+    void fetchStatus().then((next) => {
+      if (cancelled) return;
+      setStatus(next);
+      if (next.kind === "ready" && untouched) onLoad(fromServerPolicy(next.active, DEFAULT_POLICY));
+    });
     return () => {
       cancelled = true;
     };
+    // Solo al abrir la vista o cambiar de sesión: después, los controles son del usuario.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   // Cualquier cambio en los controles invalida la confirmación pendiente y el aviso de éxito.
@@ -141,6 +152,7 @@ export function PolicyPublishBar({ user, policy, onLoad, runId }: Props) {
   const versions = status.kind === "ready" ? status.versions : [];
   const author = versions.find((v) => v.policy_version_id === active?.policy_version_id)?.creado_por;
   const inSync = active ? matchesServer(policy, active) : false;
+  const diff = active ? serverDiff(policy, active) : "distinta";
 
   return (
     <section aria-labelledby="politica-servidor-title" className="rounded-[12px] border border-line bg-white">
@@ -166,6 +178,11 @@ export function PolicyPublishBar({ user, policy, onLoad, runId }: Props) {
                 {inSync ? (
                   <span className="ml-2 inline-flex items-center gap-1 text-ok">
                     <Check className="size-3.5" aria-hidden="true" /> Coincide con los controles
+                  </span>
+                ) : diff === "falta-caida" ? (
+                  <span className="ml-2 text-ink-muted">
+                    Mismos valores; la versión activa aún no tiene la regla de caída de actividad (
+                    {String(policy.umbralCaidaActividadPct).replace("-", "−")} %)
                   </span>
                 ) : (
                   <span className="ml-2 font-medium text-warn">Los controles tienen cambios sin publicar</span>
@@ -272,9 +289,9 @@ export function PolicyPublishBar({ user, policy, onLoad, runId }: Props) {
         </p>
       )}
 
-      {active && (
+      {active && !live && (
         <p className="border-t border-line px-5 py-2.5 text-[12px] text-ink-muted">
-          Los pesos movilidad/pagos y la prioridad a motos eléctricas son solo simulación: el puntaje del modelo ya
+          Los pesos movilidad/pagos son solo simulación: el puntaje del modelo ya
           combina ambas señales y el servidor no guarda esos ajustes.
         </p>
       )}

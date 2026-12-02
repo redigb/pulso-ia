@@ -4,7 +4,7 @@ import { PX_EASE, PX_FOCUS_DARK } from "./bentoTokens";
 import { ImpactVideo } from "./ImpactVideo";
 import { revealDelay } from "./reveal";
 import { formatFechaCorte, formatInt, formatPct, type PublicStats } from "@/lib/publicStats";
-import { DATOS_GPS, ENTREGABLES, METRICA_OFICIAL, VALIDACION, pct, type Entregable } from "@/lib/modelFacts";
+import { ENTREGABLES, METRICA_OFICIAL, VALIDACION, pct, type Entregable } from "@/lib/modelFacts";
 
 const [E1, E2] = ENTREGABLES;
 
@@ -14,7 +14,7 @@ const IMPACT = [
     value: pct(E2.recallTest),
     unit: "%",
     label: `${METRICA_OFICIAL} por cuota`,
-    detail: `En test, el top 20 % de cuotas (E2) captura 8 de cada 10 que terminan en atraso.`,
+    detail: `En el backtest, el top 20 % de cuotas (E2) captura casi 7 de cada 10 que terminan en atraso.`,
     tone: "text-[#FFD000]",
   },
   { value: "14", unit: "días", label: "Horizonte por contrato", detail: "E1 anticipa la cuota que vence en las próximas dos semanas.", tone: "text-white" },
@@ -65,7 +65,7 @@ function LiveSnapshot({ stats }: { stats: PublicStats }) {
           Datos reales · corte del {formatFechaCorte(stats.fecha_corte)}
         </p>
         <p className="text-sm text-[#C9D6EA]">
-          {formatInt(stats.semanas_analizadas)} semanas analizadas · {formatInt(stats.zonas_monitoreadas)} zonas ·{" "}
+          {formatInt(stats.semanas_analizadas)} {stats.semanas_analizadas === 1 ? "semana analizada" : "semanas analizadas"} · {formatInt(stats.zonas_monitoreadas)} zonas ·{" "}
           {formatInt(sinSenal)} sin señal GPS
         </p>
       </div>
@@ -104,14 +104,14 @@ function LiveSnapshot({ stats }: { stats: PublicStats }) {
 
 /** Una columna por entregable: qué predice, con qué datos y qué logró en test. */
 function DeliverableCard({ e }: { e: Entregable }) {
-  const share = Math.min(1, e.recallTest / e.techo);
+  const share = e.techo !== null ? Math.min(1, e.recallTest / e.techo) : 0;
   return (
     <li className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
       <div className="flex items-baseline justify-between gap-3">
         <p className="font-data text-xs font-medium tracking-[0.14em] text-[#00DCEB] uppercase">
           {e.id} · {formatInt(e.filas)} {e.unidad === "cuota" ? "cuotas" : "contratos"}
         </p>
-        <p className="text-sm text-[#C9D6EA]">Prevalencia {e.prevalencia}</p>
+        <p className="text-sm text-[#C9D6EA]">{e.validacion}</p>
       </div>
       <h3 className="font-display text-xl font-bold text-white">{e.nombre}</h3>
       <dl className="space-y-2 text-sm leading-relaxed text-[#DCE4EF]">
@@ -131,13 +131,13 @@ function DeliverableCard({ e }: { e: Entregable }) {
         </p>
         <div
           role="img"
-          aria-label={`${pct(e.recallTest)} % de un techo posible de ${pct(e.techo)} %`}
+          aria-label={e.techo !== null ? `${pct(e.recallTest)} % de un techo posible de ${pct(e.techo)} %` : `${pct(e.recallTest)} % de las cuotas atrasadas`}
           className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/10"
         >
           <span className="block h-full rounded-full bg-[#00DCEB]" style={{ width: `${e.recallTest * 100}%` }} />
         </div>
         <p className="font-data mt-1.5 text-xs text-[#C9D6EA] tabular-nums">
-          Techo posible {pct(e.techo)} % · k = {e.k}
+          {e.techo !== null ? `Techo posible ${pct(e.techo)} %` : `Rango ${e.rango}`} · AUC {e.auc.toLocaleString("es-PE", { minimumFractionDigits: 2 })} · k = {e.k}
           {share >= 0.999 ? " · en el techo" : ""}
         </p>
         <p className="mt-3 text-sm leading-relaxed text-pretty text-[#C9D6EA]">{e.lectura}</p>
@@ -149,10 +149,10 @@ function DeliverableCard({ e }: { e: Entregable }) {
 /** Los dos entregables del reto y las pruebas de que el modelo no mira el futuro. */
 function ModelEvidence() {
   const checks = [
-    { value: formatInt(VALIDACION.antiFugaChecks), label: "comprobaciones anti-fuga", note: `${VALIDACION.antiFugaDiscrepancias} discrepancias` },
-    { value: String(VALIDACION.violacionesTargetE2), label: "violaciones de la regla E2", note: "target fiel a las bases" },
-    { value: DATOS_GPS.puntos, label: "puntos GPS procesados", note: `cobertura efectiva ${pct(DATOS_GPS.cobertura, 0)} %` },
-    { value: String(VALIDACION.pruebas), label: "pruebas automáticas", note: "walk-forward con purga" },
+    { value: String(VALIDACION.cortesSimulados), label: "cortes simulados", note: VALIDACION.periodoCortes },
+    { value: String(VALIDACION.cortesPrueba), label: "cortes de prueba", note: "con embargo: sin mirar el futuro" },
+    { value: formatInt(VALIDACION.cuotasBacktest), label: "cuotas evaluadas", note: "backtest del entregable 2" },
+    { value: `${pct(VALIDACION.atrasosNuevos, 0)}%`, label: "atrasos de clientes al día", note: "los anticipa el deterioro leve" },
   ];
   return (
     <div id="modelo" className="mt-14 scroll-mt-36 md:scroll-mt-28 lg:mt-20">
@@ -164,8 +164,8 @@ function ModelEvidence() {
           </h3>
         </div>
         <p className="max-w-md text-sm leading-relaxed text-[#C9D6EA]">
-          Resultados en el corte de test intocable del baseline de referencia. El Recall de E1 y el de E2 no se comparan:
-          miden objetivos distintos.
+          Backtest con embargo: en cada corte se entrena solo con lo que ya se sabía. El Recall de E1 y el de E2 no se
+          comparan: miden objetivos distintos.
         </p>
       </div>
       <ul className="sr mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2" style={revealDelay(1)}>

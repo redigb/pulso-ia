@@ -171,7 +171,22 @@ export function CuotasPanel({
         <Kpi label="Cuotas evaluadas" value={formatInt(data.total)} hint={`Corte al ${dia(data.fecha_corte, { day: "numeric", month: "long" })}`} />
         <Kpi label="Top 20 % a priorizar" value={formatInt(data.priorizadas)} hint="Recall@20 %, métrica oficial" accent />
         <Kpi label="Clientes al día" value={formatInt(data.al_dia)} hint="Cuotas donde aún se puede prevenir" />
-        <Kpi label="Ya en mora" value={formatInt(enMora)} hint="Su contrato ya está en gestión" />
+        {enMora > 0 ? (
+          <Kpi label="Ya en mora" value={formatInt(enMora)} hint="Su contrato ya está en gestión" />
+        ) : (
+          <Kpi
+            label="Vencen en 7 días"
+            value={formatInt(
+              data.por_dia
+                .filter((d) => {
+                  const o = diasDesdeCorte(data.fecha_corte, d.fecha);
+                  return o >= 1 && o <= 7;
+                })
+                .reduce((a, d) => a + d.cuotas, 0),
+            )}
+            hint="Primera semana después del corte"
+          />
+        )}
       </section>
 
       {/* Calendario de vencimientos */}
@@ -312,7 +327,10 @@ function Fila({
 }) {
   // Sin dato de pago: si vence después del corte aún no corresponde pagarla.
   const estado =
-    c.estado_pago === "sin_dato" && diasDesdeCorte(fechaCorte, c.due_date) > 0 ? "Por vencer" : PAGO_LABEL[c.estado_pago];
+    // Sin pago registrado y vence después del corte: todavía no correspondía pagarla.
+    (c.estado_pago === "sin_dato" || c.estado_pago === "sin_pago") && diasDesdeCorte(fechaCorte, c.due_date) > 0
+      ? "Por vencer"
+      : PAGO_LABEL[c.estado_pago];
   const gestion = c.ultima_gestion_resultado
     ? RESULTADO_LABEL[c.ultima_gestion_resultado as ResultadoGestion] ?? c.ultima_gestion_resultado
     : null;

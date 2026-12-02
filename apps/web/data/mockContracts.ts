@@ -47,6 +47,27 @@ export interface TechSupport {
   note: string;
 }
 
+/**
+ * Lo que calculó el servidor (modelo + política activa). Solo llega con datos de la API: si está,
+ * el panel ordena con esto y no recalcula el riesgo con la fórmula de la demo.
+ */
+export interface ModelOutput {
+  /** final_probability del modelo (0–1). */
+  probability: number;
+  /** Probabilidad + ajustes de las reglas activas (0–1). */
+  score: number;
+  rank: number;
+  prioritized: boolean;
+  /** Una regla lo saca de la cola (p. ej. ya está en mora y en gestión). */
+  excluded: boolean;
+  rulesApplied: string[];
+  riskLevel?: "low" | "medium" | "high";
+  portfolioStatus?: "al_dia" | "en_mora";
+  signalState: "normal" | "sin_senal" | "caida_actividad" | "sin_datos";
+  gpsCoverage7d?: number;
+  distanceRatio7d28d?: number;
+}
+
 export interface ContractAlert {
   contractId: string;
   unitId: string;
@@ -70,6 +91,7 @@ export interface ContractAlert {
   workflowStatus: WorkflowStatus;
   agreement?: Agreement;
   techSupport?: TechSupport;
+  model?: ModelOutput;
 }
 
 export interface WeekOption {

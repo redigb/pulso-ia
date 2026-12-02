@@ -259,8 +259,67 @@ export async function getCortes(): Promise<Corte[]> {
 
 const runQuery = (runId?: number) => (runId === undefined ? "" : `?run_id=${encodeURIComponent(runId)}`);
 
-export const getContractAlerts = (runId?: number) =>
-  request<ContractAlert[]>(`/web/contract-alerts${runQuery(runId)}`);
+/**
+ * Contratos de la corrida con la salida del servidor (`model`: probabilidad, puntaje, rank,
+ * exclusiones de la política). Si la API es anterior y no trae `model`, se completa con
+ * GET /alertas (la misma priorización del servidor), así el panel nunca recalcula el riesgo con
+ * la fórmula de la demo.
+ */
+export async function getContractAlerts(runId?: number): Promise<ContractAlert[]> {
+  const list = await request<ContractAlert[]>(`/web/contract-alerts${runQuery(runId)}`);
+  if (list.length === 0 || list.every((c) => c.model)) return list;
+
+  const byCode = new Map<string, AlertaServidor>();
+  for (let offset = 0; ; offset += 500) {
+    const page = await request<{ total: number; items: AlertaServidor[] }>(
+      `/alertas?solo_priorizadas=false&limite=500&offset=${offset}${runId === undefined ? "" : `&run_id=${encodeURIComponent(runId)}`}`,
+    );
+    for (const a of page.items) byCode.set(a.client_code, a);
+    if (page.items.length < 500 || offset + 500 >= page.total) break;
+  }
+  return list.map((c) => {
+    const a = byCode.get(c.contractId);
+    if (c.model || !a) return c;
+    // API anterior: el motivo llega con nombres de variables y coeficientes; se pasa a palabras.
+    const legible = (v: string) => v.replace(/^sin_dato:/, "sin dato de ").replace(/_/g, " ").trim();
+    const suben = Object.entries(a.feature_contributions ?? {})
+      .map(([k, v]) => [k, Number(v)] as const)
+      .filter(([, v]) => v > 0)
+      .sort((x, y) => y[1] - x[1])
+      .slice(0, 3)
+      .map(([k]) => legible(k));
+    const lista = suben.length <= 1 ? suben.join("") : `${suben.slice(0, -1).join(", ")} y ${suben[suben.length - 1]}`;
+    const crudo = /^Motivo del modelo:/.test(c.agentReason);
+    const tagCrudo = (t: string) => /^[a-z_:]+ [+-]\d/.test(t);
+    const level = a.risk_level === "low" || a.risk_level === "medium" || a.risk_level === "high" ? a.risk_level : undefined;
+    return {
+      ...c,
+      agentReason: crudo
+        ? suben.length
+          ? `Lo que más sube el riesgo según el modelo: ${lista}.`
+          : "El modelo no encontró señales que suban el riesgo en este corte."
+        : c.agentReason,
+      agentEvidenceTags: [
+        ...suben.filter(() => c.agentEvidenceTags.some(tagCrudo)).map((s) => s.charAt(0).toUpperCase() + s.slice(1)),
+        ...c.agentEvidenceTags.filter((t) => !tagCrudo(t)),
+        ...(a.estado_cartera === "en_mora" ? ["Ya en mora: en gestión"] : []),
+      ],
+      model: {
+        probability: a.final_probability,
+        score: a.puntaje,
+        rank: a.rank,
+        prioritized: a.priorizada,
+        excluded: a.excluida,
+        rulesApplied: a.reglas_aplicadas,
+        riskLevel: level,
+        portfolioStatus: a.estado_cartera ?? undefined,
+        signalState: a.estado_senal,
+        gpsCoverage7d: a.gps_coverage_7d ?? undefined,
+        distanceRatio7d28d: a.distance_ratio_7d_28d ?? undefined,
+      },
+    };
+  });
+}
 
 export const getZonas = (runId?: number) => request<MapaZonas>(`/alertas/zonas${runQuery(runId)}`);
 
@@ -522,6 +581,8 @@ export interface AlertaServidor {
   estado_senal: "normal" | "sin_senal" | "caida_actividad" | "sin_datos";
   ultima_gestion_resultado: string | null;
   soporte_estado: string | null;
+  estado_cartera?: "al_dia" | "en_mora" | null;
+  feature_contributions?: Record<string, number>;
   puntaje: number;
   reglas_aplicadas: string[];
   excluida: boolean;
@@ -661,6 +722,8 @@ export const PERMISOS = {
   operar: ["admin", "supervisor", "analista"],
   /** Guardar una nueva versión de las Reglas Lego (POST /politicas/{nombre}). */
   editarPoliticas: ["admin", "supervisor"],
+  /** Vistas de gestión (Policy Lab, Modelo y entregables): el analista no las necesita para operar. */
+  supervisar: ["admin", "supervisor"],
   /** /usuarios/*: crear, cambiar rol, desactivar, restablecer, cerrar sesiones. */
   gestionarUsuarios: ["admin"],
 } as const satisfies Record<string, readonly Rol[]>;
@@ -706,6 +769,8 @@ export interface InvitacionEmitida {
 export interface InvitacionInfo {
   email: string;
   nombre: string;
+  /** Rol con el que entrará (opcional: API anterior). */
+  rol?: string;
   tipo: "activacion" | "restablecer";
   expira_en: string;
 }
@@ -730,8 +795,13 @@ export const getUserAccess = (id: number, limite = 20) =>
   request<Acceso[]>(`${userPath(id)}/accesos?limite=${limite}`);
 
 /** Enlace que el admin comparte con la persona. El token va en el fragmento (#): no viaja al servidor. */
+/**
+ * Enlace de activación. NEXT_PUBLIC_SITE_URL fija el dominio público (así un enlace creado desde
+ * un entorno local apunta igual al sitio real); sin ella, el dominio desde el que se crea.
+ */
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/+$/, "");
 export const invitationLink = (token: string) =>
-  `${typeof window === "undefined" ? "" : window.location.origin}/activar#${token}`;
+  `${SITE_URL || (typeof window === "undefined" ? "" : window.location.origin)}/activar#${token}`;
 
 // --- Activación de cuenta (sin sesión) --------------------------------------------------------
 

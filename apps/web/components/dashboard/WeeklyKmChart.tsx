@@ -35,7 +35,9 @@ export function WeeklyKmChart({
         className="relative grid grid-cols-4 gap-3 border-b border-line px-1"
         style={{ height }}
         role="img"
-        aria-label={weeks.map((w) => `${w.week}: ${w.km} km de ${w.meta}`).join("; ")}
+        aria-label={weeks
+          .map((w) => (w.gpsPct === 0 && w.km === 0 ? `${w.week}: sin datos GPS` : `${w.week}: ${w.km} km de ${w.meta}`))
+          .join("; ")}
       >
         <span
           className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-brand-navy/60"
@@ -68,7 +70,10 @@ export function WeeklyKmChart({
       <div className="mt-1.5 grid grid-cols-4 gap-3 px-1">
         {weeks.map((w) => (
           <span key={w.week} className="tabular flex flex-col items-center text-[12px]">
-            <span className="font-medium text-ink">{w.km.toLocaleString("es-PE")}</span>
+            {/* Semana sin ningún registro GPS: no es "0 km", es falta de datos. */}
+            <span className={w.gpsPct === 0 && w.km === 0 ? "text-ink-muted" : "font-medium text-ink"}>
+              {w.gpsPct === 0 && w.km === 0 ? "sin datos" : w.km.toLocaleString("es-PE")}
+            </span>
             <span className="text-ink-muted">{w.week}</span>
           </span>
         ))}

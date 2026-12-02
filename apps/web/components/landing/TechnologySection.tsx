@@ -408,7 +408,7 @@ const FLOW: { step: string; title: string; body: string; Icon: ComponentType }[]
   { step: "01 · Entrada", title: "Pagos + GPS", body: "Historial de cuotas y telemetría del vehículo", Icon: IconTelemetry },
   {
     step: "02 · Decisión",
-    title: "Score Híbrido + Reglas Lego",
+    title: "Score de riesgo + Reglas Lego",
     body: "Probabilidad de atraso por contrato (E1) y por cuota (E2)",
     Icon: IconRules,
   },

@@ -2,12 +2,12 @@
 
 import type { ComponentType, SVGProps } from "react";
 import { DropdownMenu } from "radix-ui";
-import { Activity, BrainCircuit, CalendarCheck, CalendarClock, ChevronsUpDown, FlaskConical, LayoutDashboard, LogOut, Map as MapIcon, Radar, ScanSearch, Settings, Users } from "lucide-react";
+import { BrainCircuit, CalendarCheck, CalendarClock, ChevronsUpDown, FlaskConical, LayoutDashboard, LogOut, Map as MapIcon, Radar, ScanSearch, Settings, Users } from "lucide-react";
 import { PulseLogo } from "@/components/brand/PulseLogo";
 import { ROL_LABEL, puede, type Permiso, type Rol } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-export type DashboardView = "resumen" | "risk" | "cuotas" | "zones" | "mobility" | "investigator" | "policy" | "model" | "agenda" | "users" | "config";
+export type DashboardView = "resumen" | "risk" | "cuotas" | "zones" | "investigator" | "policy" | "model" | "agenda" | "users" | "config";
 
 type NavItem = {
   id: DashboardView;
@@ -23,14 +23,13 @@ export const PORTFOLIO_NAV: NavItem[] = [
   { id: "risk", label: "Contratos en riesgo", short: "Contratos", icon: Radar },
   { id: "cuotas", label: "Cuotas por vencer", short: "Cuotas", icon: CalendarClock },
   { id: "zones", label: "Mapa por zonas", short: "Zonas", icon: MapIcon },
-  { id: "mobility", label: "Mobility DNA", short: "Movilidad", icon: Activity },
-  { id: "investigator", label: "AI Investigator", short: "Investigar", icon: ScanSearch },
-  { id: "policy", label: "Policy Lab", short: "Políticas", icon: FlaskConical },
-  { id: "model", label: "Modelo y entregables", short: "Modelo", icon: BrainCircuit },
+  { id: "investigator", label: "Ficha del contrato", short: "Ficha", icon: ScanSearch },
+  { id: "policy", label: "Reglas de priorización", short: "Reglas", icon: FlaskConical, permiso: "supervisar" },
   { id: "agenda", label: "Agenda de cobranza", short: "Agenda", icon: CalendarCheck, permiso: "operar" },
 ];
 
 export const SYSTEM_NAV: NavItem[] = [
+  { id: "model", label: "Modelo y entregables", short: "Modelo", icon: BrainCircuit, permiso: "supervisar" },
   { id: "users", label: "Usuarios y roles", short: "Usuarios", icon: Users, permiso: "gestionarUsuarios" },
   { id: "config", label: "Configuración", short: "Ajustes", icon: Settings },
 ];
@@ -39,16 +38,35 @@ export const SYSTEM_NAV: NavItem[] = [
 export const visibleNav = (items: NavItem[], user: SidebarUser) =>
   items.filter((n) => !n.permiso || puede(user, n.permiso));
 
+/** ¿El rol puede abrir esta vista? Una vista sin permiso vuelve al resumen. */
+export function canSee(view: DashboardView, user: SidebarUser): boolean {
+  const item = [...PORTFOLIO_NAV, ...SYSTEM_NAV].find((n) => n.id === view);
+  return !item?.permiso || puede(user, item.permiso);
+}
+
+/** Vistas visibles para el rol, en el orden del menú (para el recorrido guiado). */
+export const visibleViews = (user: SidebarUser): DashboardView[] =>
+  [...PORTFOLIO_NAV, ...SYSTEM_NAV].filter((n) => !n.permiso || puede(user, n.permiso)).map((n) => n.id);
+
 export const VIEW_LABEL: Record<DashboardView, string> = Object.fromEntries(
   [...PORTFOLIO_NAV, ...SYSTEM_NAV].map((n) => [n.id, n.label]),
 ) as Record<DashboardView, string>;
 
-const MOBILE_NAV: DashboardView[] = ["resumen", "risk", "investigator", "policy"];
+/** Barra inferior del celular: el analista opera (cuotas y agenda); supervisor y admin, además, ajustan reglas. */
+const mobileNav = (user: SidebarUser): DashboardView[] =>
+  puede(user, "supervisar") ? ["resumen", "risk", "cuotas", "policy"] : ["resumen", "risk", "cuotas", "agenda"];
 
 type Props = {
   view: DashboardView;
   prioritized: number;
   onNavigate: (v: DashboardView) => void;
+};
+
+/** Alcance de cada rol en una línea, visible siempre bajo el nombre del usuario. */
+const ROL_ALCANCE: Record<Rol, string> = {
+  analista: "Opera contratos y su agenda",
+  supervisor: "Opera, ajusta reglas y ve al equipo",
+  admin: "Todo, más usuarios y roles",
 };
 
 /** Usuario de la sesión. */
@@ -78,6 +96,7 @@ function NavButton({
     <button
       type="button"
       onClick={onClick}
+      data-tour={`nav-${item.id}`}
       aria-current={active ? "page" : undefined}
       className={cn(
         "flex min-h-[44px] w-full items-center gap-3 rounded-[8px] border px-3 text-left text-[14px] font-medium transition-colors duration-150 focus-visible:outline-brand-cyan",
@@ -164,6 +183,9 @@ export function SidebarNav({
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block truncate text-[14px] font-semibold text-white">{name}</span>
               <span className="block truncate text-[12px] text-navy-ink first-letter:uppercase">{role}</span>
+              {user && ROL_ALCANCE[user.rol as Rol] && (
+                <span className="mt-0.5 block text-[11px] leading-snug text-navy-ink/80">{ROL_ALCANCE[user.rol as Rol]}</span>
+              )}
             </span>
             {user && <ChevronsUpDown className="size-4 shrink-0 text-navy-ink" aria-hidden="true" />}
           </DropdownMenu.Trigger>
@@ -194,8 +216,9 @@ export function SidebarNav({
 }
 
 /** Barra inferior fija en móvil: 4 vistas principales. */
-export function MobileTabBar({ view, prioritized, onNavigate }: Props) {
-  const items = PORTFOLIO_NAV.filter((n) => MOBILE_NAV.includes(n.id));
+export function MobileTabBar({ view, prioritized, onNavigate, user = null }: Props & { user?: SidebarUser }) {
+  const ids = mobileNav(user);
+  const items = ids.map((id) => PORTFOLIO_NAV.find((n) => n.id === id)!).filter(Boolean);
   return (
     <nav
       aria-label="Panel"
@@ -211,6 +234,7 @@ export function MobileTabBar({ view, prioritized, onNavigate }: Props) {
               <button
                 type="button"
                 onClick={() => onNavigate(item.id)}
+                data-tour={`tab-${item.id}`}
                 aria-current={active ? "page" : undefined}
                 aria-label={item.label}
                 className={cn(

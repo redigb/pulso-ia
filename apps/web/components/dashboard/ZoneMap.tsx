@@ -26,6 +26,31 @@ function zoneLevel(z: Zona): RiskLevel {
   return "bajo";
 }
 
+/**
+ * Distritos que cubre cada celda de 0,1° (~11 km) en Lima y Callao, por su id (lat_lng × 10).
+ * Es una referencia para leer el mapa, no la ubicación de ningún vehículo. Si una celda no está
+ * aquí, se muestran sus coordenadas.
+ */
+const ZONA_NOMBRE: Record<string, string> = {
+  "-121_-771": "Cercado · San Isidro · Jesús María",
+  "-120_-771": "Los Olivos · SMP · Independencia",
+  "-122_-770": "Surco · San Juan de Miraflores",
+  "-122_-771": "Miraflores · Barranco · Chorrillos",
+  "-121_-770": "Ate · Santa Anita · La Molina",
+  "-120_-772": "Callao norte · Ventanilla sur",
+  "-123_-770": "Villa El Salvador · Lurín",
+  "-119_-771": "Comas · Puente Piedra",
+  "-121_-772": "Callao · Bellavista · La Perla",
+  "-121_-769": "Ate este · Huaycán",
+  "-119_-772": "Ventanilla",
+  "-120_-770": "San Juan de Lurigancho · El Agustino",
+  "-122_-769": "La Molina este · Cieneguilla",
+  "-123_-771": "Chorrillos sur",
+};
+
+const nombreZona = (z: Zona) =>
+  ZONA_NOMBRE[z.zona_id] ?? `Zona ${z.centro_lat.toFixed(2)}, ${z.centro_lng.toFixed(2)}`;
+
 type Capa = "riesgo" | "priorizadas" | "sin_senal" | "caida_actividad";
 
 const CAPAS: { id: Capa; label: string; hint: string }[] = [
@@ -142,14 +167,14 @@ export function ZoneMap({ map, loading }: { map: MapaZonas; loading?: boolean })
         )}
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13px] text-ink-muted">
-          <Leyenda capa={capa} max={max} />
+          <Leyenda capa={capa} max={max} zonas={map.zonas} />
           <span>{capaInfo.hint}</span>
         </div>
 
         {activa && (
           <p className="mt-3 rounded-[8px] bg-surface px-3 py-2 text-[13px] text-ink" aria-live="polite">
-            <span className="font-semibold">Zona {activa.centro_lat.toFixed(2)}, {activa.centro_lng.toFixed(2)}</span> ·{" "}
-            {activa.contratos} contratos · {activa.priorizadas} priorizadas · riesgo {Math.round(activa.riesgo_promedio * 100)} % ·{" "}
+            <span className="font-semibold">{nombreZona(activa)}</span> ·{" "}
+            {activa.contratos} contratos · {activa.priorizadas} priorizadas · riesgo {Math.round(activa.riesgo_promedio * 100)} pts ·{" "}
             {activa.sin_senal ?? 0} sin señal · {activa.caida_actividad ?? 0} con caída
           </p>
         )}
@@ -188,12 +213,12 @@ export function ZoneMap({ map, loading }: { map: MapaZonas; loading?: boolean })
                         style={{ background: colorZona(z, capa, max) }}
                         aria-hidden="true"
                       />
-                      {z.centro_lat.toFixed(2)}, {z.centro_lng.toFixed(2)}
+                      {nombreZona(z)}
                     </span>
                   </th>
                   <td className="py-2 pr-3 text-ink">{z.contratos}</td>
                   <td className="py-2 pr-3 font-semibold text-ink">{z.priorizadas}</td>
-                  <td className="py-2 pr-3 text-ink">{Math.round(z.riesgo_promedio * 100)}%</td>
+                  <td className="py-2 pr-3 text-ink">{Math.round(z.riesgo_promedio * 100)} pts</td>
                   <td className="py-2 pr-3 text-ink">{z.sin_senal ?? 0}</td>
                   <td className="py-2 pr-3 text-ink">{z.caida_actividad ?? 0}</td>
                 </tr>
@@ -452,16 +477,21 @@ function GridFallback({
   );
 }
 
-function Leyenda({ capa, max }: { capa: Capa; max: number }) {
+const RANGO_NIVEL = { alto: "60+", medio: `${MEDIUM_FROM}–59`, bajo: `< ${MEDIUM_FROM}` } as const;
+
+function Leyenda({ capa, max, zonas }: { capa: Capa; max: number; zonas: Zona[] }) {
   if (capa === "riesgo") {
+    // Solo los niveles que aparecen: una leyenda con "Alto" sin zonas altas confunde.
+    const presentes = (["alto", "medio", "bajo"] as const).filter((l) => zonas.some((z) => zoneLevel(z) === l));
     return (
       <ul className="flex flex-wrap gap-x-4 gap-y-1" aria-label="Leyenda">
-        {(["alto", "medio", "bajo"] as const).map((l) => (
+        {presentes.map((l) => (
           <li key={l} className="flex items-center gap-1.5">
             <span className="size-2.5 rounded-[3px]" style={{ background: RISK_META[l].bar }} aria-hidden="true" />
-            {RISK_META[l].label}
+            {RISK_META[l].label} ({RANGO_NIVEL[l]} pts)
           </li>
         ))}
+        {!presentes.includes("alto") && <li>· ninguna zona llega a Alto</li>}
         <li>· número = riesgo promedio</li>
       </ul>
     );

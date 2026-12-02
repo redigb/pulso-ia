@@ -3,7 +3,7 @@ import { AlertTriangle, Check, Search } from "lucide-react";
 import type { LegoPolicyConfig, RankedContract } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 import { RiskPill } from "./labels";
-import { asProbability, evidenceOf, investigatorTitle, riskLevel } from "./presenters";
+import { evidenceOf, investigatorTitle, nextStepOf, riskLevel } from "./presenters";
 
 type Props = {
   item: RankedContract;
@@ -12,7 +12,7 @@ type Props = {
   onViewContract: () => void;
 };
 
-/** Resumen de AI Investigator para el contrato seleccionado (vista Resumen). */
+/** Resumen de la ficha para el contrato seleccionado (vista Resumen). */
 export const InvestigatorPanel = forwardRef<HTMLHeadingElement, Props>(function InvestigatorPanel(
   { item, policy, onReview, onViewContract },
   headingRef,
@@ -24,7 +24,7 @@ export const InvestigatorPanel = forwardRef<HTMLHeadingElement, Props>(function 
     <section aria-labelledby="investigator-title" className="rounded-[12px] border border-line bg-white p-5">
       <header className="flex items-center justify-between gap-3">
         <h2 id="investigator-title" className="text-[17px] font-semibold text-ink">
-          AI Investigator
+          Ficha del contrato
         </h2>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-risk-mid-bg px-2.5 py-0.5 text-[12px] font-semibold text-ink">
           <span className="size-1.5 rounded-full bg-brand-blue" aria-hidden="true" />
@@ -43,7 +43,7 @@ export const InvestigatorPanel = forwardRef<HTMLHeadingElement, Props>(function 
           <p className="tabular mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-muted">
             <span className="font-semibold text-ink">{c.contractId}</span>
             <RiskPill level={riskLevel(item)} />
-            <span>riesgo estimado {asProbability(item.finalRiskScore)}</span>
+            <span>puntaje {item.finalRiskScore} / 100</span>
           </p>
         </div>
       </div>
@@ -51,7 +51,8 @@ export const InvestigatorPanel = forwardRef<HTMLHeadingElement, Props>(function 
       <p className="mt-4 max-w-[70ch] text-[14px] leading-[1.6] text-ink">{c.agentReason}</p>
 
       <p className="mt-4 rounded-[8px] border border-line bg-surface p-3 text-[13px] leading-[1.5] text-ink">
-        {c.agentSuggestedAction}
+        <span className="font-semibold">Siguiente paso: </span>
+        {nextStepOf(item)}
       </p>
 
       <ul className="mt-4 space-y-2" aria-label="Evidencia verificable">

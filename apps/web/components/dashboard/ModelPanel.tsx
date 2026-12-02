@@ -4,6 +4,7 @@ import {
   ENTREGABLES,
   HUELLAS_GPS,
   METRICA_OFICIAL,
+  MODELO,
   PENDIENTES_SPONSOR,
   VALIDACION,
   pct,
@@ -39,7 +40,7 @@ function DeliverableCard({ e, inPanel }: { e: Entregable; inPanel: boolean }) {
             inPanel ? "bg-blue-soft text-brand-blue" : "bg-track text-ink-muted",
           )}
         >
-          {inPanel ? "Lo que ves en este panel" : "Se entrega como CSV oficial"}
+          {inPanel ? (e.id === "E1" ? "Ranking y alertas" : "Cuotas por vencer") : "Se entrega como CSV oficial"}
         </span>
       </header>
 
@@ -51,19 +52,19 @@ function DeliverableCard({ e, inPanel }: { e: Entregable; inPanel: boolean }) {
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Fact label="Filas" value={formatInt(e.filas)} />
-        <Fact label="Prevalencia" value={e.prevalencia} />
         <Fact label="Top 20 % (k)" value={formatInt(e.k)} />
-        <Fact label="Techo posible" value={`${pct(e.techo)} %`} />
+        <Fact label="AUC" value={e.auc.toLocaleString("es-PE", { minimumFractionDigits: 2 })} />
+        <Fact label={e.techo !== null ? "Techo posible" : "Rango entre cortes"} value={e.techo !== null ? `${pct(e.techo)} %` : e.rango ?? "—"} />
       </dl>
 
       <div>
         <p className="tabular text-[30px] leading-none font-bold tracking-[-0.02em] text-ink">
           {pct(e.recallTest)}
-          <span className="ml-1.5 text-[14px] font-semibold text-ink-muted">% {METRICA_OFICIAL} en test</span>
+          <span className="ml-1.5 text-[14px] font-semibold text-ink-muted">% {METRICA_OFICIAL} · {e.validacion}</span>
         </p>
         <div
           role="img"
-          aria-label={`${pct(e.recallTest)} % de un techo de ${pct(e.techo)} %`}
+          aria-label={e.techo !== null ? `${pct(e.recallTest)} % de un techo de ${pct(e.techo)} %` : `${pct(e.recallTest)} % de las cuotas atrasadas`}
           className="mt-3 h-2 w-full overflow-hidden rounded-full bg-track"
         >
           <span className="block h-full rounded-full bg-brand-blue" style={{ width: `${e.recallTest * 100}%` }} />
@@ -77,10 +78,10 @@ function DeliverableCard({ e, inPanel }: { e: Entregable; inPanel: boolean }) {
 export function ModelPanel() {
   const [e1, e2] = ENTREGABLES;
   const checks = [
-    { value: formatInt(VALIDACION.antiFugaChecks), label: "Comprobaciones anti-fuga", note: `${VALIDACION.antiFugaDiscrepancias} discrepancias (cliente × corte)` },
-    { value: String(VALIDACION.violacionesTargetE2), label: "Violaciones de la regla E2", note: "Target fiel a ≥7 días o impaga al 30/11" },
-    { value: String(VALIDACION.foldsWalkForward), label: "Folds walk-forward", note: "Purga del horizonte; el último corte es test" },
-    { value: String(VALIDACION.pruebas), label: "Pruebas automáticas", note: "Incluye invariancia de E1 ante GPS de nov" },
+    { value: String(VALIDACION.cortesSimulados), label: "Cortes simulados", note: `Cada lunes, ${VALIDACION.periodoCortes}` },
+    { value: String(VALIDACION.cortesPrueba), label: "Cortes de prueba", note: "Con embargo: solo etiquetas conocidas el día anterior" },
+    { value: formatInt(VALIDACION.cuotasBacktest), label: "Cuotas evaluadas", note: "Backtest del Entregable 2" },
+    { value: `${pct(VALIDACION.atrasosNuevos, 0)} %`, label: "Atrasos de clientes nuevos", note: "Nunca se habían atrasado: los delata el deterioro leve" },
   ];
 
   return (
@@ -88,15 +89,15 @@ export function ModelPanel() {
       <p className="flex items-start gap-2 rounded-[12px] border border-line bg-blue-soft px-4 py-3 text-[14px] leading-[1.5] text-ink">
         <CircleAlert className="mt-0.5 size-4 shrink-0 text-brand-blue" aria-hidden="true" />
         <span>
-          La cola de alertas, la ficha y el Policy Lab trabajan con <strong>E1 (un riesgo por contrato)</strong>. E2 (un
-          riesgo por cuota) se entrega como CSV oficial de {formatInt(e2.filas)} filas y todavía no se carga en el panel. Los
-          Recall de E1 y E2 no se comparan: miden objetivos distintos.
+          La cola de alertas, la ficha y las Reglas de priorización trabajan con <strong>E1 (un riesgo por contrato)</strong>; las{" "}
+          {formatInt(e2.filas)} cuotas de <strong>E2</strong> están en Cuotas por vencer. Los Recall de E1 y E2 no se
+          comparan: miden objetivos distintos.
         </span>
       </p>
 
       <div className="grid gap-4 xl:grid-cols-2">
         <DeliverableCard e={e1} inPanel />
-        <DeliverableCard e={e2} inPanel={false} />
+        <DeliverableCard e={e2} inPanel />
       </div>
 
       <section aria-labelledby="validacion-title" className="rounded-[12px] border border-line bg-white p-5">
@@ -105,8 +106,8 @@ export function ModelPanel() {
           Validación sin fuga
         </h2>
         <p className="mt-1 text-[13px] text-ink-muted">
-          Cada corte usa solo hechos conocidos antes de su fecha. Las etiquetas sin horizonte maduro quedan censuradas:
-          nunca se rellenan con 0.
+          Se reconstruye lo que se sabía cada lunes (solo pagos hasta el domingo anterior). Una cuota entra a
+          entrenamiento solo si su etiqueta ya era observable; nunca se rellena con 0.
         </p>
         <dl className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {checks.map((c) => (
@@ -125,12 +126,15 @@ export function ModelPanel() {
             Datos del modelo
           </h2>
           <dl className="mt-4 grid grid-cols-2 gap-3">
-            <Fact label="Puntos GPS" value={DATOS_GPS.puntos} />
-            <Fact label="Cobertura efectiva" value={`${pct(DATOS_GPS.cobertura, 0)} %`} />
-            <Fact label="GPS histórico" value={DATOS_GPS.historico} />
+            <Fact label="Algoritmo" value={MODELO.algoritmo} />
+            <Fact label="Datos del puntaje" value={MODELO.datos} />
+            <Fact label="Variable más pesada" value={MODELO.variableClave} />
             <Fact label="Contratos · cuotas" value={`${formatInt(DATOS_GPS.contratos)} · ${formatInt(DATOS_GPS.cuotas)}`} />
           </dl>
-          <p className="mt-3 text-[13px] text-ink-muted">Semana adicional para E2: {DATOS_GPS.incremental}.</p>
+          <p className="mt-3 text-[13px] text-ink-muted">{MODELO.porQue}</p>
+          <p className="mt-2 text-[13px] text-ink-muted">
+            GPS ({DATOS_GPS.historico} + {DATOS_GPS.incremental}): {DATOS_GPS.uso}
+          </p>
           <ul className="mt-4 space-y-2 border-t border-line pt-4">
             {HUELLAS_GPS.map((h) => (
               <li key={h.nombre} className="text-[13px] leading-[1.5]">

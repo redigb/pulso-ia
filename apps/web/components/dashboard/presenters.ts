@@ -61,17 +61,18 @@ export const MEDIUM_FROM = 40;
  */
 export function riskLevel(r: RankedContract): RiskLevel {
   if (r.inTop) return "alto";
+  // En vivo: fuera del corte, el nivel lo da el modelo (high/medium → medio, low → bajo).
+  if (r.contract.model) return r.contract.model.riskLevel === "low" ? "bajo" : "medio";
   if (!r.mobilityCounted) return "insuficiente";
   return r.finalRiskScore >= MEDIUM_FROM ? "medio" : "bajo";
 }
 
-/** Probabilidad estimada en formato 0.00 a partir del puntaje 0–99. */
-export const asProbability = (score: number) => (score / 100).toFixed(2);
 
 export type SignalKind = "bateria" | "gps" | "actividad" | "pagos" | "estable";
 
 export function signalOf(r: RankedContract, policy: LegoPolicyConfig): { kind: SignalKind; label: string } {
   const s = r.snapshot;
+  if (r.contract.model?.portfolioStatus === "en_mora") return { kind: "pagos", label: "En mora al corte" };
   if (s.gpsQualityStatus === "FALLA_BATERIA") return { kind: "bateria", label: "Falla de batería" };
   if (s.gpsQualityStatus === "SIN_SENAL") return { kind: "gps", label: `Cobertura GPS ${s.gpsCoveragePct}%` };
   if (s.activityChangePct <= policy.umbralCaidaActividadPct) return { kind: "actividad", label: "Cambio de actividad" };
@@ -89,6 +90,7 @@ export function actionOf(r: RankedContract, policy: LegoPolicyConfig): { label: 
     case "MENSAJE_APROBADO":
       return { label: "Mensaje aprobado", primary: false };
   }
+  if (r.excluded) return { label: "Ya en gestión", primary: false };
   const level = riskLevel(r);
   const signal = signalOf(r, policy).kind;
   if (signal === "bateria") return { label: "Derivar a soporte", primary: true };
@@ -97,6 +99,39 @@ export function actionOf(r: RankedContract, policy: LegoPolicyConfig): { label: 
   if (level === "medio" && signal === "pagos") return { label: "Recordar", primary: true };
   if (level === "medio") return { label: "Revisar evidencia", primary: true };
   return { label: "Seguimiento habitual", primary: false };
+}
+
+/** Texto que el servidor manda cuando el agente no tiene una acción propia para el contrato. */
+const ACCION_GENERICA = /^revisar el caso y decidir la gesti[oó]n\.?$/i;
+
+/**
+ * Siguiente paso concreto para el gestor. Usa la acción del agente si dice algo propio; si es la
+ * genérica del servidor, la arma con los datos del contrato (atraso, estado, GPS).
+ */
+export function nextStepOf(r: RankedContract): string {
+  const agent = r.contract.agentSuggestedAction?.trim() ?? "";
+  if (agent && !ACCION_GENERICA.test(agent)) return agent;
+  const s = r.snapshot;
+  const dias = `${s.daysPastDue} ${s.daysPastDue === 1 ? "día" : "días"}`;
+  switch (r.contract.workflowStatus) {
+    case "ACUERDO":
+      return "Ya tiene un acuerdo de pago: revisa en la Agenda si lo cumple en la fecha pactada.";
+    case "SOPORTE_TECNICO":
+      return "Está derivado a taller: espera el cierre del soporte antes de volver a cobrar.";
+    case "MENSAJE_APROBADO":
+      return "El mensaje ya está aprobado: confirma que se envió y registra la respuesta del conductor.";
+  }
+  if (r.contract.model?.portfolioStatus === "en_mora")
+    return `Ya está en mora (${dias}): propone un acuerdo de pago y registra el compromiso.`;
+  if (s.gpsQualityStatus === "FALLA_BATERIA")
+    return "La telemetría reporta batería baja: confirma la avería con el conductor y deriva a soporte técnico.";
+  if (s.daysPastDue > 0 && r.inTop)
+    return `Llama hoy: lleva ${dias} de atraso y está en el top de riesgo. Propón un acuerdo de pago.`;
+  if (s.daysPastDue > 0) return `Envía un recordatorio por WhatsApp: lleva ${dias} de atraso.`;
+  if (r.inTop) return "Paga al día pero el modelo anticipa atraso: envía un recordatorio antes del vencimiento.";
+  if (s.gpsQualityStatus === "SIN_SENAL")
+    return "Sin señal GPS: confirma con el conductor si el equipo está desconectado. No es señal de inactividad.";
+  return "Sin señales de alerta: seguimiento habitual.";
 }
 
 export function investigatorTitle(r: RankedContract, policy: LegoPolicyConfig): string {
@@ -138,7 +173,7 @@ export function evidenceOf(r: RankedContract, policy: LegoPolicyConfig): Evidenc
   items.push(
     policiesEqual(policy, DEFAULT_POLICY)
       ? { ok: true, text: "Política base vigente" }
-      : { ok: false, text: "Excepción de política activa en Policy Lab" },
+      : { ok: false, text: "Excepción de política activa en Reglas de priorización" },
   );
   return items;
 }
@@ -183,3 +218,19 @@ export const signedNum = (n: number, digits = 0) => {
 };
 
 export const formatInt = (n: number) => n.toLocaleString("en-US");
+
+/**
+ * Borrador de WhatsApp cuando el agente no dejó uno: una plantilla con los datos del contrato
+ * (alias, atraso, estado) que el analista revisa y edita antes de aprobar. Nada sale solo.
+ */
+export function defaultDraftOf(r: RankedContract): string {
+  const c = r.contract;
+  const alias = c.driverAlias.startsWith("Contrato ") ? "" : ` ${c.driverAlias.split(" ")[0]}`;
+  const saludo = `Hola${alias}, te escribimos del equipo de cobranzas de Millennium por tu contrato ${c.contractId}.`;
+  const d = r.snapshot.daysPastDue;
+  if (r.snapshot.gpsQualityStatus === "FALLA_BATERIA")
+    return `${saludo} Vemos que el equipo GPS de tu unidad reporta batería baja. ¿Tu vehículo tiene alguna avería? Si es así, te ayudamos a coordinar la revisión para que puedas seguir trabajando.`;
+  if (d > 0)
+    return `${saludo} Tu cuota lleva ${d} ${d === 1 ? "día" : "días"} de atraso. ¿Podemos acordar hoy una fecha de pago que te acomode? Responde este mensaje y lo coordinamos.`;
+  return `${saludo} Te recordamos que se acerca el vencimiento de tu próxima cuota. Si esta semana se te complica, avísanos y buscamos juntos una alternativa antes de la fecha.`;
+}

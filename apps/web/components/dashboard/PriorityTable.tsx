@@ -59,7 +59,7 @@ export function PriorityTable({
       <div className="hidden overflow-x-auto sm:block">
         <table className="w-full border-collapse text-[14px]">
           <caption className="sr-only">
-            Contratos ordenados por riesgo estimado. Selecciona una fila para inspeccionarla en AI Investigator.
+            Contratos ordenados por riesgo estimado. Selecciona una fila para abrir su ficha.
           </caption>
           <thead>
             <tr className="border-y border-line bg-surface text-left">

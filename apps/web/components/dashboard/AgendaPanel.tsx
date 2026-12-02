@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { AlertCircle, CalendarClock, Check, Loader2, RefreshCw, X } from "lucide-react";
+import { AlertCircle, CalendarClock, Check, ChevronRight, Loader2, RefreshCw, X } from "lucide-react";
 import {
   CANAL_LABEL,
   RESULTADO_LABEL,
@@ -57,10 +57,13 @@ function SeguimientoRow({
   item,
   showGestor,
   onDone,
+  onOpen,
 }: {
   item: Seguimiento;
   showGestor: boolean;
   onDone: (id: number, message: string) => void;
+  /** Abre la ficha del contrato (solo si está en la corrida cargada). */
+  onOpen?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -157,6 +160,12 @@ function SeguimientoRow({
           <button type="button" disabled={busy} onClick={() => cerrar("cancelado", "cancelado")} className={cn(btnCls, "text-ink-muted")}>
             Cancelar
           </button>
+          {onOpen && (
+            <button type="button" onClick={onOpen} className={cn(btnCls, "border-brand-blue text-brand-blue")}>
+              Abrir ficha
+              <ChevronRight className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
       )}
     </li>
@@ -169,16 +178,23 @@ const CANALES = Object.keys(CANAL_LABEL) as Canal[];
 const RESULTADOS = Object.keys(RESULTADO_LABEL) as ResultadoGestion[];
 const TIPOS = Object.keys(TIPO_ACUERDO_LABEL) as TipoAcuerdo[];
 
+/**
+ * Registro de un contacto con el cliente (POST /gestiones). Vive en la ficha del contrato:
+ * `clientCode` fija el cliente y `resultados` limita las opciones (en la ficha, el acuerdo y la
+ * avería tienen sus propias pestañas).
+ */
 export function GestionForm({
-  defaultClientCode = "",
+  clientCode: fixedCode,
+  resultados = RESULTADOS,
   onSaved,
 }: {
-  defaultClientCode?: string;
+  clientCode?: string;
+  resultados?: ResultadoGestion[];
   onSaved: (message: string, conAcuerdo: boolean) => void;
 }) {
-  const [clientCode, setClientCode] = useState(defaultClientCode);
+  const [clientCode, setClientCode] = useState(fixedCode ?? "");
   const [canal, setCanal] = useState<Canal>("llamada");
-  const [resultado, setResultado] = useState<ResultadoGestion>("contactado");
+  const [resultado, setResultado] = useState<ResultadoGestion>(resultados[0] ?? "contactado");
   const [comentario, setComentario] = useState("");
   const [tipo, setTipo] = useState<TipoAcuerdo>("pago_parcial");
   const [monto, setMonto] = useState("");
@@ -232,8 +248,8 @@ export function GestionForm({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div>
+      <div className={cn("grid gap-4", fixedCode ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
+        {!fixedCode && <div>
           <label htmlFor="g-cliente" className="text-[14px] font-medium text-ink">
             Cliente
           </label>
@@ -246,7 +262,7 @@ export function GestionForm({
             aria-invalid={Boolean(error) && !codeOk}
             className={cn(inputCls, "tabular uppercase")}
           />
-        </div>
+        </div>}
         <div>
           <label htmlFor="g-canal" className="text-[14px] font-medium text-ink">
             Canal
@@ -269,7 +285,7 @@ export function GestionForm({
             onChange={(e) => setResultado(e.target.value as ResultadoGestion)}
             className={inputCls}
           >
-            {RESULTADOS.map((r) => (
+            {resultados.map((r) => (
               <option key={r} value={r}>
                 {RESULTADO_LABEL[r]}
               </option>
@@ -379,7 +395,7 @@ export function GestionForm({
         className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[8px] bg-brand-blue px-4 text-[14px] font-semibold text-white hover:bg-blue-hover disabled:opacity-60"
       >
         {busy && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-        Registrar gestión
+        Registrar contacto
       </button>
     </form>
   );
@@ -387,7 +403,15 @@ export function GestionForm({
 
 // --- Vista -----------------------------------------------------------------------------------
 
-export function AgendaPanel({ me }: { me: Usuario }) {
+export function AgendaPanel({
+  me,
+  canOpen,
+  onOpenContract,
+}: {
+  me: Usuario;
+  canOpen: (clientCode: string) => boolean;
+  onOpenContract: (clientCode: string) => void;
+}) {
   const [dias, setDias] = useState<number>(7);
   const [items, setItems] = useState<Seguimiento[]>([]);
   const [loading, setLoading] = useState(true);
@@ -428,7 +452,7 @@ export function AgendaPanel({ me }: { me: Usuario }) {
   const showGestor = me.rol !== "analista";
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,60fr)_minmax(0,40fr)]">
+    <div className="grid gap-4">
       <section aria-labelledby="agenda-title" className="rounded-[12px] border border-line bg-white">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div>
@@ -437,7 +461,7 @@ export function AgendaPanel({ me }: { me: Usuario }) {
             </h2>
             <p className="tabular text-[13px] text-ink-muted">
               {groups[0].items.length} vencidos · {groups[1].items.length} hoy · {groups[2].items.length} próximos
-              {me.rol === "analista" && " · solo tus gestiones"}
+              {me.rol === "analista" ? " · solo tus acuerdos" : " · acuerdos de todo el equipo"}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -488,7 +512,8 @@ export function AgendaPanel({ me }: { me: Usuario }) {
           <div className="px-5 py-10 text-center">
             <p className="text-[15px] font-semibold text-ink">Sin acuerdos pendientes en los próximos {dias} días</p>
             <p className="mx-auto mt-1 max-w-[46ch] text-[13px] text-ink-muted">
-              Cuando registres una gestión con acuerdo de pago, aparecerá aquí en su fecha de seguimiento.
+              Los acuerdos se registran desde la ficha del contrato, en la pestaña “Acuerdo y apoyo técnico”. Aparecen
+              aquí en su fecha de seguimiento.
             </p>
           </div>
         ) : (
@@ -510,6 +535,7 @@ export function AgendaPanel({ me }: { me: Usuario }) {
                       key={item.id}
                       item={item}
                       showGestor={showGestor}
+                      onOpen={canOpen(item.client_code) ? () => onOpenContract(item.client_code) : undefined}
                       onDone={(id, message) => {
                         setItems((prev) => prev.filter((x) => x.id !== id));
                         setNotice(message);
@@ -524,20 +550,6 @@ export function AgendaPanel({ me }: { me: Usuario }) {
         )}
       </section>
 
-      <section aria-labelledby="gestion-title" className="rounded-[12px] border border-line bg-white p-5">
-        <h2 id="gestion-title" className="text-[17px] font-semibold text-ink">
-          Registrar gestión
-        </h2>
-        <p className="mt-1 mb-4 text-[13px] text-ink-muted">
-          Anota cada contacto con el cliente. Si hay acuerdo de pago, queda en la agenda para revisarlo.
-        </p>
-        <GestionForm
-          onSaved={(message, conAcuerdo) => {
-            setNotice(message);
-            if (conAcuerdo) reload();
-          }}
-        />
-      </section>
     </div>
   );
 }

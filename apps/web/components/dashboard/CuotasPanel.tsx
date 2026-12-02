@@ -2,10 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, CalendarClock, Search } from "lucide-react";
-import { ApiError, getCuotas, RESULTADO_LABEL, type CuotaEnRiesgo, type EstadoPago, type ListaCuotas, type ResultadoGestion } from "@/lib/api";
+import {
+  ApiError,
+  getCuotas,
+  RESULTADO_LABEL,
+  type CuotaEnRiesgo,
+  type EstadoPago,
+  type FiltroCuotas,
+  type ListaCuotas,
+  type ResultadoGestion,
+} from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { DataUnavailable } from "./DataUnavailable";
 import { RiskPill } from "./labels";
+import { Paginador, POR_PAGINA_INICIAL } from "./Paginador";
 import { formatInt, type RiskLevel } from "./presenters";
 
 /**
@@ -46,9 +56,9 @@ const pct = (p: number) => `${Math.round(p * 100)} %`;
 type Estado = { status: "loading" } | { status: "empty" } | { status: "error"; reason: string } | { status: "ok"; data: ListaCuotas };
 
 /** 404 = el modelo aún no publicó la corrida por cuota (estado vacío, no error). */
-async function consultar(): Promise<Estado> {
+async function consultar(filtro: FiltroCuotas): Promise<Estado> {
   try {
-    return { status: "ok", data: await getCuotas() };
+    return { status: "ok", data: await getCuotas(filtro) };
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) return { status: "empty" };
     return { status: "error", reason: e instanceof Error && e.message ? e.message : "La API no respondió." };
@@ -68,33 +78,52 @@ export function CuotasPanel({
   const [soloTop, setSoloTop] = useState(false);
   const [diaSel, setDiaSel] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [buscar, setBuscar] = useState(""); // `q` con espera, para no consultar en cada tecla
+  const [pagina, setPagina] = useState(0);
+  // El servidor filtra y pagina; el resumen y el calendario son de toda la corrida.
+  const [porPagina, setPorPagina] = useState(POR_PAGINA_INICIAL);
+  const [intento, setIntento] = useState(0);
+  const [cargada, setCargada] = useState(""); // clave de la última respuesta recibida
 
-  const load = useCallback(() => {
-    setEstado({ status: "loading" });
-    void consultar().then(setEstado);
-  }, []);
+  useEffect(() => {
+    const t = setTimeout(() => setBuscar(q), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  const filtro = useMemo<FiltroCuotas>(
+    () => ({ soloAlDia, soloTop, dia: diaSel, buscar, limite: porPagina, offset: pagina * porPagina }),
+    [soloAlDia, soloTop, diaSel, buscar, pagina, porPagina],
+  );
+  const clave = `${JSON.stringify(filtro)}#${intento}`;
+  const buscando = cargada !== clave;
 
   useEffect(() => {
     let vivo = true;
-    void consultar().then((e) => vivo && setEstado(e));
+    void consultar(filtro).then((e) => {
+      if (!vivo) return;
+      setEstado(e);
+      setCargada(clave);
+    });
     return () => {
       vivo = false;
     };
+  }, [filtro, clave]);
+
+  const load = useCallback(() => {
+    setEstado({ status: "loading" });
+    setIntento((i) => i + 1);
   }, []);
 
-  const data = estado.status === "ok" ? estado.data : null;
+  /** Cualquier cambio de filtro vuelve a la primera página. */
+  const conFiltro =
+    <T,>(set: (v: T) => void) =>
+    (v: T) => {
+      set(v);
+      setPagina(0);
+    };
 
-  const items = useMemo(() => {
-    if (!data) return [];
-    const needle = q.trim().toUpperCase();
-    return data.items.filter(
-      (c) =>
-        (!soloAlDia || !c.en_mora) &&
-        (!soloTop || c.is_prioritized) &&
-        (!diaSel || c.due_date === diaSel) &&
-        (!needle || c.client_code.includes(needle) || c.vehicle_code.includes(needle)),
-    );
-  }, [data, soloAlDia, soloTop, diaSel, q]);
+  const data = estado.status === "ok" ? estado.data : null;
+  const items = data?.items ?? [];
 
   if (estado.status === "loading" || estado.status === "error") {
     return (
@@ -153,7 +182,7 @@ export function CuotasPanel({
           </h2>
           <p className="text-[13px] text-ink-muted">
             {diaSel ? (
-              <button type="button" onClick={() => setDiaSel(null)} className="font-semibold text-brand-blue hover:underline">
+              <button type="button" onClick={() => conFiltro(setDiaSel)(null)} className="font-semibold text-brand-blue hover:underline">
                 Ver todos los días
               </button>
             ) : (
@@ -170,7 +199,7 @@ export function CuotasPanel({
                 <button
                   type="button"
                   aria-pressed={activo}
-                  onClick={() => setDiaSel(activo ? null : d.fecha)}
+                  onClick={() => conFiltro(setDiaSel)(activo ? null : d.fecha)}
                   className={cn(
                     "flex h-full w-full flex-col rounded-[10px] border px-2.5 pt-2.5 pb-2 text-left transition-colors",
                     activo ? "border-brand-blue bg-blue-soft" : "border-line hover:bg-surface",
@@ -203,17 +232,18 @@ export function CuotasPanel({
       <section aria-labelledby="cuotas-title" className="rounded-[12px] border border-line bg-white">
         <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
           <h2 id="cuotas-title" className="mr-auto text-[17px] font-semibold text-ink">
-            Cuotas por riesgo <span className="tabular font-normal text-ink-muted">· {formatInt(items.length)}</span>
+            Cuotas por riesgo <span className="tabular font-normal text-ink-muted">· {formatInt(data.filtradas)}</span>
           </h2>
-          <Toggle on={soloAlDia} onChange={setSoloAlDia} label="Solo clientes al día" />
-          <Toggle on={soloTop} onChange={setSoloTop} label="Solo top 20 %" />
+          <Toggle on={soloAlDia} onChange={conFiltro(setSoloAlDia)} label="Solo clientes al día" />
+          <Toggle on={soloTop} onChange={conFiltro(setSoloTop)} label="Solo top 20 %" />
           <label className="relative">
             <span className="sr-only">Buscar cliente o placa</span>
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
             <input
               type="search"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => conFiltro(setQ)(e.target.value)}
+              maxLength={20}
               placeholder="Cliente o placa"
               className="min-h-[36px] w-[170px] rounded-[8px] border border-line bg-white pr-3 pl-8 text-[13px] text-ink focus-visible:border-brand-blue"
             />
@@ -221,9 +251,11 @@ export function CuotasPanel({
         </div>
 
         {items.length === 0 ? (
-          <p className="p-6 text-[14px] text-ink-muted">Ninguna cuota cumple estos filtros.</p>
+          <p className="p-6 text-[14px] text-ink-muted">
+            {buscando ? "Buscando…" : "Ninguna cuota cumple estos filtros."}
+          </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className={cn("overflow-x-auto transition-opacity", buscando && "opacity-60")} aria-busy={buscando}>
             <table className="w-full min-w-[760px] text-[13px]">
               <thead>
                 <tr className="text-left text-[12px] tracking-wide text-ink-muted uppercase">
@@ -253,6 +285,15 @@ export function CuotasPanel({
             </table>
           </div>
         )}
+        <Paginador
+          etiqueta="Páginas de cuotas"
+          pagina={pagina}
+          porPagina={porPagina}
+          total={data.filtradas}
+          desactivado={buscando}
+          onPagina={setPagina}
+          onPorPagina={conFiltro(setPorPagina)}
+        />
       </section>
     </div>
   );

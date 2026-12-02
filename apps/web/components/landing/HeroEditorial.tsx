@@ -3,9 +3,10 @@ import { PulseLogo } from "@/components/brand/PulseLogo";
 import { AuroraBeams } from "./AuroraBeams";
 import { HeroTypewriter } from "./HeroTypewriter";
 import { NAV_ITEMS, PANEL_ITEM } from "./navItems";
+import { DATOS_GPS, pct } from "@/lib/modelFacts";
 
 /**
- * Portada editorial PULSE AI a pantalla completa (composición de capas tipo Aequix).
+ * Portada editorial Pulso IA a pantalla completa (composición de capas tipo Aequix).
  *  Capa 1 · un único <video> a 100vw × 100svh, con tinte navy, detrás de todo.
  *  Capa 2 · marco #101F50 flotante con la esquina inferior derecha recortada por clip-path:
  *           por la ventana se ve el MISMO video de fondo, en continuidad espacial con los márgenes.
@@ -14,7 +15,7 @@ import { NAV_ITEMS, PANEL_ITEM } from "./navItems";
  */
 
 const PILLS = [
-  { value: "92%", label: "Cobertura GPS Activa" },
+  { value: `${pct(DATOS_GPS.cobertura, 0)}%`, label: "Cobertura GPS efectiva" },
   { value: "14 días", label: "Anticipación de Mora" },
   { value: "Recall@20%", label: "Priorización Semanal" },
 ];
@@ -81,7 +82,7 @@ export function HeroEditorial() {
 
           {/* Capa 3 · barra superior */}
           <header className="he-nav relative z-10 flex items-center justify-between gap-4 px-6 pt-6 sm:px-10 sm:pt-8 lg:px-14">
-            <Link href="/" aria-label="PULSE AI, inicio" className="rounded-md">
+            <Link href="/" aria-label="Pulso IA, inicio" className="rounded-md">
               <PulseLogo variant="dark" />
             </Link>
             <nav aria-label="Principal" className="hidden md:block">
@@ -121,8 +122,8 @@ export function HeroEditorial() {
               <HeroTypewriter lineClass="block lg:w-max lg:whitespace-nowrap" />
             </h1>
             <p className="he-sub mt-6 max-w-md text-[15px] leading-relaxed text-[#B8C7E0] sm:text-base lg:max-w-[25rem]">
-              Inteligencia telemática GPS y scoring predictivo semanal para anticipar la morosidad vehicular antes de
-              que ocurra el impago.
+              Telemetría GPS e historial de pagos para anticipar, por contrato y por cuota, qué atrasos llegarán en las
+              próximas dos semanas.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <span className="he-cta inline-flex" style={{ animationDelay: "1250ms" }}>

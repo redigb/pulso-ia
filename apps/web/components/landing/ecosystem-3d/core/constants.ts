@@ -1,4 +1,4 @@
-/** Parámetros paramétricos del diorama PULSE AI (ESCENA_3D_ECOSISTEMA §3–§5). */
+/** Parámetros paramétricos del diorama Pulso IA (ESCENA_3D_ECOSISTEMA §3–§5). */
 
 export const PALETTE = {
   bgDeep: "#040A1C",

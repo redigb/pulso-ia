@@ -84,6 +84,9 @@ export function LegoRulesPanel({ id, policy, total, movedCount, onChange }: Prop
             onValueChange={([v]) => set({ capacidadTopPct: v })}
           />
           <Scale left="10%" right="40%" />
+          <p className="mt-2 text-[12px] leading-[1.45] text-ink-muted">
+            El reto mide Recall@20 %: con otro valor la cola cambia, pero ya no es la métrica oficial.
+          </p>
         </Control>
 
         <Control label="Peso movilidad GPS vs. pagos" value={`${policy.pesoMovilidad} / ${policy.pesoPagos}`}>

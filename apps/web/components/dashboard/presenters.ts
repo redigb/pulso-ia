@@ -1,6 +1,6 @@
 /**
  * Presentadores de UI sobre el motor de riesgo. No alteran lib/risk.ts ni los
- * datos: solo traducen un RankedContract al vocabulario visual de PULSE AI.
+ * datos: solo traducen un RankedContract al vocabulario visual de Pulso IA.
  */
 import type { ContractAlert, WeekId } from "@/data/mockContracts";
 import {

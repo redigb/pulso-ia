@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, Check, Clock3, ShieldCheck, UserCheck } from "lucide-react";
 import { PX_EASE, PX_FOCUS_DARK, PX_FOCUS_LIGHT, PX_PRESS } from "./bentoTokens";
 import { revealDelay } from "./reveal";
+import { HUELLAS_GPS } from "@/lib/modelFacts";
 
 /* ───────────── Piezas compartidas ───────────── */
 
@@ -360,7 +361,7 @@ function AgentViz({ threshold, weights }: Rules) {
   );
 }
 
-/* ───────────── Cabecera · Motor PULSE (flujo de 3 nodos) ───────────── */
+/* ───────────── Cabecera · Motor Pulso (flujo de 3 nodos) ───────────── */
 
 const ICON = { width: 30, height: 30, viewBox: "0 0 32 32", fill: "none", "aria-hidden": true } as const;
 const STROKE = { stroke: "#00DCEB", strokeWidth: 1.75, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -408,7 +409,7 @@ const FLOW: { step: string; title: string; body: string; Icon: ComponentType }[]
   {
     step: "02 · Decisión",
     title: "Score Híbrido + Reglas Lego",
-    body: "Probabilidad de atraso con umbrales ajustables",
+    body: "Probabilidad de atraso por contrato (E1) y por cuota (E2)",
     Icon: IconRules,
   },
   { step: "03 · Acción", title: "Agente Auditado", body: "Evidencia y borrador; el analista aprueba", Icon: IconAudit },
@@ -421,7 +422,7 @@ function FlowCard() {
       className="sr min-w-0 rounded-3xl border border-[#00DCEB]/20 bg-[#101F50] p-7 text-white shadow-[0_24px_48px_-16px_rgba(16,31,80,0.4)] md:p-8"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-data text-xs font-medium tracking-[0.14em] text-slate-300 uppercase">Motor PULSE · Flujo</p>
+        <p className="font-data text-xs font-medium tracking-[0.14em] text-slate-300 uppercase">Motor Pulso · Flujo</p>
         <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-xs font-semibold text-slate-100">
           <span className="size-1.5 rounded-full bg-[#FFD000]" aria-hidden="true" />
           Scoring semanal
@@ -481,7 +482,7 @@ const CARDS: { tag: string; title: string; body: string; viz: ComponentType<Rule
   {
     tag: "01 · Telemetría consciente",
     title: "Telemetría Consciente",
-    body: "Distingue entre un vehículo que realmente dejó de operar y un problema de señal, batería o desconexión del GPS.",
+    body: "Tres huellas del GPS (movilidad, señal y equipo) separan un vehículo que dejó de operar de un problema de señal, batería o desconexión. Sin GPS no es cero actividad.",
     viz: TelemetryViz,
     cta: "Ver cobertura GPS en el panel",
     primary: false,
@@ -533,6 +534,7 @@ export function TechnologySection() {
             {[
               { dot: "bg-[#00DCEB]", text: "Sin señal ≠ inactividad" },
               { dot: "bg-[#FFD000]", text: "Aprobación humana obligatoria" },
+              { dot: "bg-[#0069D9]", text: "Validación temporal sin fuga" },
             ].map((p, i) => (
               <li
                 key={p.text}
@@ -578,6 +580,25 @@ export function TechnologySection() {
           );
         })}
       </ol>
+
+      {/* Huellas del GPS y privacidad: lo que el modelo mira y lo que nunca guarda. */}
+      <div className="sr mt-8 grid grid-cols-1 gap-4 rounded-3xl border border-[#DCE4EF] bg-white p-6 sm:p-7 lg:grid-cols-4" style={revealDelay(1)}>
+        {HUELLAS_GPS.map((h) => (
+          <div key={h.nombre}>
+            <p className="font-data text-[13px] font-medium tracking-[0.12em] text-[#0069D9] uppercase">{h.nombre}</p>
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{h.detalle}</p>
+          </div>
+        ))}
+        <div className="border-t border-[#DCE4EF] pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
+          <p className="font-data inline-flex items-center gap-1.5 text-[13px] font-medium tracking-[0.12em] text-[#101F50] uppercase">
+            <ShieldCheck className="size-4 text-[#0069D9]" aria-hidden="true" />
+            Privacidad
+          </p>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+            Solo agregados: sin coordenadas, direcciones, geocercas ni nombres de conductor.
+          </p>
+        </div>
+      </div>
     </section>
   );
 }

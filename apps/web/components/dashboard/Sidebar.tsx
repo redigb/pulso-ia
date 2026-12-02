@@ -2,12 +2,12 @@
 
 import type { ComponentType, SVGProps } from "react";
 import Link from "next/link";
-import { Activity, CalendarCheck, FlaskConical, LayoutDashboard, Map as MapIcon, Radar, ScanSearch, Settings, Users } from "lucide-react";
+import { Activity, BrainCircuit, CalendarCheck, CalendarClock, FlaskConical, LayoutDashboard, Map as MapIcon, Radar, ScanSearch, Settings, Users } from "lucide-react";
 import { PulseLogo } from "@/components/brand/PulseLogo";
 import { ROL_LABEL, puede, type Permiso, type Rol } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-export type DashboardView = "resumen" | "risk" | "zones" | "mobility" | "investigator" | "policy" | "agenda" | "users" | "config";
+export type DashboardView = "resumen" | "risk" | "cuotas" | "zones" | "mobility" | "investigator" | "policy" | "model" | "agenda" | "users" | "config";
 
 type NavItem = {
   id: DashboardView;
@@ -21,10 +21,12 @@ type NavItem = {
 export const PORTFOLIO_NAV: NavItem[] = [
   { id: "resumen", label: "Resumen", short: "Resumen", icon: LayoutDashboard },
   { id: "risk", label: "Risk Intelligence", short: "Riesgo", icon: Radar },
+  { id: "cuotas", label: "Cuotas por vencer", short: "Cuotas", icon: CalendarClock },
   { id: "zones", label: "Mapa por zonas", short: "Zonas", icon: MapIcon },
   { id: "mobility", label: "Mobility DNA", short: "Movilidad", icon: Activity },
   { id: "investigator", label: "AI Investigator", short: "Investigar", icon: ScanSearch },
   { id: "policy", label: "Policy Lab", short: "Políticas", icon: FlaskConical },
+  { id: "model", label: "Modelo y entregables", short: "Modelo", icon: BrainCircuit },
   { id: "agenda", label: "Agenda de cobranza", short: "Agenda", icon: CalendarCheck, permiso: "operar" },
 ];
 
@@ -102,7 +104,7 @@ export function SidebarNav({ view, prioritized, onNavigate, user = null }: Props
   return (
     <div className="flex h-full flex-col">
       <div className="px-5 pt-6 pb-8">
-        <Link href="/" aria-label="PULSE AI, volver al inicio" className="inline-flex rounded-[8px] focus-visible:outline-brand-cyan">
+        <Link href="/" aria-label="Pulso IA, volver al inicio" className="inline-flex rounded-[8px] focus-visible:outline-brand-cyan">
           <PulseLogo variant="dark" />
         </Link>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { CalendarCheck, CloudOff, Hourglass, ImageIcon, Loader2, RefreshCw } from "lucide-react";
+import { BrainCircuit, CalendarCheck, CloudOff, Hourglass, ImageIcon, Loader2, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DataStatus } from "./useDashboardData";
 
@@ -13,6 +13,8 @@ type Props = {
   onRetry: () => void;
   /** Atajo a una vista que funciona sin corrida (Agenda). */
   onAgenda?: () => void;
+  /** Abre "Modelo y entregables": lo único que no depende de una corrida. */
+  onModel?: () => void;
   /** Composición del esqueleto, según lo que mostraría la vista. */
   shape?: "dashboard" | "table" | "map" | "detail";
 };
@@ -26,7 +28,7 @@ const COPY = {
   "no-cut": {
     icon: Hourglass,
     title: "Todavía no hay un corte publicado",
-    body: "El modelo aún no publicó su primera corrida, así que no hay contratos que mostrar. Esta vista se llena sola cuando llegue: revisamos cada 2 minutos.",
+    body: "El modelo se entrena en Colab y aún no publica su primera corrida. Esta vista se llena sola cuando llegue: revisamos cada 2 minutos.",
   },
   error: {
     icon: CloudOff,
@@ -39,7 +41,7 @@ const COPY = {
  * Lo que se ve cuando una vista no tiene datos reales: un esqueleto con la forma de la vista y,
  * encima, el motivo y la salida. Nunca se rellenan datos inventados.
  */
-export function DataUnavailable({ status, reason, busy = false, onRetry, onAgenda, shape = "dashboard" }: Props) {
+export function DataUnavailable({ status, reason, busy = false, onRetry, onAgenda, onModel, shape = "dashboard" }: Props) {
   const copy = COPY[status];
   const Icon = copy.icon;
   const loading = status === "loading";
@@ -91,6 +93,16 @@ export function DataUnavailable({ status, reason, busy = false, onRetry, onAgend
                 <RefreshCw className={cn("size-4", busy && "animate-spin")} aria-hidden="true" />
                 {status === "error" ? "Reintentar" : "Comprobar ahora"}
               </button>
+              {onModel && status === "no-cut" && (
+                <button
+                  type="button"
+                  onClick={onModel}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-[8px] border border-line bg-white px-4 text-[14px] font-semibold text-ink hover:bg-surface"
+                >
+                  <BrainCircuit className="size-4" aria-hidden="true" />
+                  Ver modelo y entregables
+                </button>
+              )}
               {onAgenda && (
                 <button
                   type="button"

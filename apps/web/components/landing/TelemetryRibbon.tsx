@@ -1,3 +1,4 @@
+import { DATOS_GPS, ENTREGABLES, VALIDACION, pct } from "@/lib/modelFacts";
 import { formatFechaCorte, formatInt, formatPct, type PublicStats } from "@/lib/publicStats";
 
 /**
@@ -8,10 +9,18 @@ import { formatFechaCorte, formatInt, formatPct, type PublicStats } from "@/lib/
  */
 type Item = { label: string; tone: "cyan" | "yellow"; live?: boolean };
 
+/** Cifras del modelo (lib/modelFacts): no dependen de la API. */
+const MODELO: Item[] = [
+  { label: `RECALL@20% CUOTAS (E2) · ${pct(ENTREGABLES[1].recallTest)}%`, tone: "yellow" },
+  { label: `E1 CONTRATOS · ${pct(ENTREGABLES[0].recallTest)}% = TECHO`, tone: "cyan" },
+  { label: `${formatInt(VALIDACION.antiFugaChecks)} CHEQUEOS ANTI-FUGA · ${VALIDACION.antiFugaDiscrepancias} FALLAS`, tone: "cyan" },
+  { label: `${DATOS_GPS.puntos.toUpperCase()} PUNTOS GPS`, tone: "cyan" },
+];
+
 const FALLBACK: Item[] = [
   { label: "TELEMETRÍA GPS ACTIVA", tone: "cyan", live: true },
   { label: "VENTANA DE 14 DÍAS", tone: "cyan" },
-  { label: "RECALL@20%", tone: "yellow" },
+  ...MODELO,
   { label: "SIN SEÑAL ≠ INACTIVIDAD", tone: "yellow" },
 ];
 
@@ -22,6 +31,7 @@ function itemsFrom(stats: PublicStats): Item[] {
     { label: `${formatInt(stats.contratos)} CONTRATOS MONITOREADOS`, tone: "cyan" },
     { label: `${formatInt(stats.priorizadas)} PRIORIZADOS · TOP ${formatPct(stats.ratio_priorizacion)}%`, tone: "yellow" },
     { label: "VENTANA DE 14 DÍAS", tone: "cyan" },
+    ...MODELO,
     { label: `${formatInt(sinSenal)} VEHÍCULOS SIN SEÑAL`, tone: "yellow" },
     { label: "SIN SEÑAL ≠ INACTIVIDAD", tone: "yellow" },
   ];

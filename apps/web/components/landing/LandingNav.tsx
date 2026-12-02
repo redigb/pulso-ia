@@ -38,7 +38,7 @@ export function LandingNav() {
         aria-label="Principal"
         className="mx-auto grid h-[72px] max-w-[1200px] grid-cols-[auto_1fr_auto] items-center gap-4 px-4 sm:px-6"
       >
-        <Link href="/" aria-label="PULSE AI, inicio" className="rounded-[8px]">
+        <Link href="/" aria-label="Pulso IA, inicio" className="rounded-[8px]">
           <PulseLogo variant="light" />
         </Link>
 

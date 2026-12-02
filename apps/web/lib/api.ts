@@ -60,6 +60,10 @@ export interface Zona {
   priorizadas: number;
   /** Puntaje promedio de la zona, en [0, 1]. */
   riesgo_promedio: number;
+  /** Contratos con cobertura GPS < 50 % o sin datos (no es inactividad). Opcional: API anterior. */
+  sin_senal?: number;
+  /** Contratos con km de 7 días < 60 % de su promedio de 28. */
+  caida_actividad?: number;
 }
 
 export interface MapaZonas {
@@ -259,6 +263,48 @@ export const getContractAlerts = (runId?: number) =>
   request<ContractAlert[]>(`/web/contract-alerts${runQuery(runId)}`);
 
 export const getZonas = (runId?: number) => request<MapaZonas>(`/alertas/zonas${runQuery(runId)}`);
+
+// --- Entregable 2: riesgo por cuota (GET /alertas/cuotas) ---------------------------------------
+
+export type EstadoPago = "pagada_a_tiempo" | "pagada_con_atraso" | "pago_parcial" | "sin_pago" | "sin_dato";
+
+export interface CuotaEnRiesgo {
+  client_code: string;
+  vehicle_code: string;
+  installment_number: number;
+  /** YYYY-MM-DD */
+  due_date: string;
+  probability: number;
+  risk_level: "low" | "medium" | "high" | null;
+  /** 1 = la cuota más riesgosa de la corrida. */
+  risk_rank: number | null;
+  /** Entra en el top 20 %. */
+  is_prioritized: boolean;
+  feature_contributions: Record<string, unknown>;
+  estado_pago: EstadoPago;
+  delay_days: number | null;
+  /** El contrato ya tiene una cuota vencida hace 7+ días sin completar. */
+  en_mora: boolean;
+  ultima_gestion_en: string | null;
+  ultima_gestion_resultado: string | null;
+}
+
+export interface ListaCuotas {
+  run_id: number;
+  cutoff_at: string;
+  fecha_corte: string;
+  total: number;
+  priorizadas: number;
+  /** Cuotas de contratos sin mora: donde está la prevención. */
+  al_dia: number;
+  por_dia: { fecha: string; cuotas: number; priorizadas: number }[];
+  filtradas: number;
+  items: CuotaEnRiesgo[];
+}
+
+/** Toda la corrida (el reto son 702 cuotas): los filtros se aplican en el panel. */
+export const getCuotas = (runId?: number) =>
+  request<ListaCuotas>(`/alertas/cuotas?limite=1000${runId === undefined ? "" : `&run_id=${encodeURIComponent(runId)}`}`);
 
 const contractPath = (clientCode: string) => `/web/contract-alerts/${encodeURIComponent(clientCode)}`;
 

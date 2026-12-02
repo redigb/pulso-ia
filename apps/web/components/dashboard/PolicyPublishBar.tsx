@@ -59,6 +59,12 @@ async function fetchStatus(): Promise<Status> {
   }
 }
 
+const ROUNDING_LABEL: Record<Politica["rounding_rule"], string> = {
+  ceil: "redondeo hacia arriba",
+  floor: "redondeo hacia abajo",
+  nearest: "redondeo al más cercano",
+};
+
 /** Versión activa de las Reglas Lego en el servidor y botón para publicar los controles actuales. */
 export function PolicyPublishBar({ user, policy, onLoad, runId }: Props) {
   const [status, setStatus] = useState<Status>({ kind: "loading" });
@@ -151,7 +157,8 @@ export function PolicyPublishBar({ user, policy, onLoad, runId }: Props) {
             {active && (
               <>
                 Versión <span className="tabular font-semibold text-ink">{active.version}</span>
-                {" · "}Top {Math.round(Number(active.prioritization_ratio) * 100)}%{" · "}
+                {" · "}Top {Math.round(Number(active.prioritization_ratio) * 100)}% ({ROUNDING_LABEL[active.rounding_rule]})
+                {" · "}horizonte {active.prediction_horizon_days} días{" · "}
                 {active.rules.length} {active.rules.length === 1 ? "regla" : "reglas"}
                 {" · "}
                 {fmt(active.created_at)}

@@ -54,7 +54,7 @@ export function FloatingNav() {
         className="mx-auto max-w-7xl rounded-2xl border border-[#00DCEB]/25 bg-gradient-to-r from-[#101F50] via-[#132663] to-[#101F50] px-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_30px_-10px_rgba(16,31,80,0.35)] backdrop-blur-xl sm:px-5"
       >
         <div className="flex h-14 items-center justify-between gap-4 md:h-16 md:gap-6">
-          <a href="#top" onClick={toTop} aria-label="PULSE AI, volver al inicio" className={`shrink-0 rounded-lg ${FOCUS_DARK}`}>
+          <a href="#top" onClick={toTop} aria-label="Pulso IA, volver al inicio" className={`shrink-0 rounded-lg ${FOCUS_DARK}`}>
             <PulseLogo variant="dark" className="whitespace-nowrap" />
           </a>
 

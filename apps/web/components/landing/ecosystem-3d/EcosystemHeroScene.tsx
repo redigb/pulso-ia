@@ -177,7 +177,7 @@ export function EcosystemHeroScene({ heroRef, scrollProgressRef }: Props) {
       <div
         ref={mountRef}
         role="img"
-        aria-label="Diorama de PULSE AI: un auto con ubicación GPS recorre una autopista, una plataforma de monitoreo envía datos al cruce y una torre muestra las capas Detección, Puntuación, Cumplimiento, Fraude y Riesgo."
+        aria-label="Diorama de Pulso IA: un auto con ubicación GPS recorre una autopista, una plataforma de monitoreo envía datos al cruce y una torre muestra las capas Detección, Puntuación, Cumplimiento, Fraude y Riesgo."
         className="ecosystem-layer absolute inset-x-0 bottom-0 h-[62svh] lg:inset-0 lg:h-auto"
       />
       <div className="pointer-events-none absolute right-4 bottom-8 z-20 hidden sm:block lg:right-10 lg:bottom-12">

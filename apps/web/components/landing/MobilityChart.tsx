@@ -34,12 +34,12 @@ const FAULT_LAST = { x: 520, y: 200 };
 
 const POINTS = {
   drop: [
-    { x: 56, y: 290, label: "Origen", time: "Hace 24 h (06:40)", note: "Cobertura: 92% · Lectura continua" },
-    { x: 350, y: 200, label: "Desvío de ruta", time: "Hace 9 h (21:15)", note: "Cobertura: 92% · Fuera de la ruta habitual" },
-    { x: 520, y: 96, label: "Última señal", time: "Hace 2 h (04:20)", note: "Cobertura: 92% · Ventana preventiva: 14 días" },
+    { x: 56, y: 290, label: "Origen", time: "Hace 24 h (06:40)", note: "Cobertura: 90% · Lectura continua" },
+    { x: 350, y: 200, label: "Desvío de ruta", time: "Hace 9 h (21:15)", note: "Cobertura: 90% · Fuera de la ruta habitual" },
+    { x: 520, y: 96, label: "Última señal", time: "Hace 2 h (04:20)", note: "Cobertura: 90% · Ventana preventiva: 14 días" },
   ],
   fault: [
-    { x: 56, y: 290, label: "Origen", time: "Hace 24 h (06:40)", note: "Cobertura: 92% · Lectura continua" },
+    { x: 56, y: 290, label: "Origen", time: "Hace 24 h (06:40)", note: "Cobertura: 90% · Lectura continua" },
     { x: 350, y: 200, label: "Último ping", time: "Hace 6 h (22:10)", note: "Voltaje del tracker bajo · Lectura válida" },
     { x: FAULT_LAST.x, y: FAULT_LAST.y, label: "Sin señal", time: "6 h sin lectura", note: "Score congelado en 0.41 · No penaliza" },
   ],

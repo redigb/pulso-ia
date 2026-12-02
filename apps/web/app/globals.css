@@ -3,7 +3,7 @@
 @import "shadcn/tailwind.css";
 
 /*
- * PULSE AI — Sistema visual oficial: claro + Midnight Navy.
+ * Pulso IA — Sistema visual oficial: claro + Midnight Navy.
  * Cyan y amarillo son color de señal (puntos, trazos, rellenos), nunca texto sobre blanco.
  */
 :root {
@@ -1685,5 +1685,44 @@
     from {
       opacity: 0;
     }
+  }
+}
+
+/* Isologo Pulso IA — animación de entrada (PulseLogo layout="full" animated) */
+.pulso-anim .pulso-ruta {
+  stroke-dasharray: 640;
+  stroke-dashoffset: 640;
+  animation: pulso-trazo 1.5s cubic-bezier(0.65, 0, 0.25, 1) 0.15s forwards;
+}
+.pulso-anim .pulso-nombre {
+  opacity: 0;
+  animation: pulso-entra 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.7s forwards;
+}
+.pulso-anim .pulso-sol {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  animation:
+    pulso-asoma 0.55s cubic-bezier(0.3, 1.6, 0.5, 1) 1.3s forwards,
+    pulso-late 2.6s ease-in-out 2.2s infinite;
+}
+@keyframes pulso-trazo { to { stroke-dashoffset: 0; } }
+@keyframes pulso-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes pulso-asoma { to { transform: scale(1); } }
+@keyframes pulso-late {
+  0%, 100% { transform: scale(1); }
+  12% { transform: scale(1.14); }
+  24% { transform: scale(1); }
+  36% { transform: scale(1.08); }
+  48% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulso-anim .pulso-ruta,
+  .pulso-anim .pulso-nombre,
+  .pulso-anim .pulso-sol {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+    transform: none;
   }
 }

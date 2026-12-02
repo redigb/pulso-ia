@@ -94,7 +94,7 @@ export function ConnectGate({ busy, error, onLogin }: GateProps) {
             <div className="flex flex-col gap-1.5">
               <Link
                 href="/"
-                aria-label="PULSE AI, volver al inicio"
+                aria-label="Pulso IA, volver al inicio"
                 className="rounded-[8px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0069D9]"
               >
                 <PulseLogo variant="light" />

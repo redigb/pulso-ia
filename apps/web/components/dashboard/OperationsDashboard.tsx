@@ -28,17 +28,22 @@ import { PriorityTable } from "./PriorityTable";
 import { RiskDistribution } from "./RiskDistribution";
 import { MobileTabBar, SidebarNav, VIEW_LABEL, type DashboardView } from "./Sidebar";
 import { AgendaPanel } from "./AgendaPanel";
+import { CuotasPanel } from "./CuotasPanel";
+import { ModelPanel } from "./ModelPanel";
 import { UsersPanel } from "./UsersPanel";
 import { useDashboardData } from "./useDashboardData";
 import { ZoneMap } from "./ZoneMap";
 
 const VIEW_INTRO: Record<DashboardView, string> = {
   resumen: "",
-  risk: "Ranking completo de la cartera con el corte de capacidad de la política activa.",
+  risk: "Ranking por contrato (E1, horizonte de 14 días) con el corte de capacidad de la política activa.",
+  cuotas:
+    "E2: qué cuota va a fallar y cuándo. Probabilidad de pagar con 7+ días de atraso o seguir impaga al 30/11, empezando por quienes hoy pagan bien.",
   zones: "Dónde opera la cartera de día: un círculo por zona de ~11 km con sus alertas priorizadas.",
   mobility: "Huella semanal del vehículo: kilómetros, meta y cobertura GPS hasta el corte.",
   investigator: "Evidencia, explicación y siguiente acción del contrato. Todo pasa por revisión humana.",
   policy: "Ajusta las Reglas Lego y mira cómo cambian el ranking y la distribución al instante.",
+  model: "Qué predice cada entregable del reto, cómo rindió en test (Recall@20%) y qué falta confirmar.",
   agenda: "Acuerdos de pago por revisar y registro de cada contacto con el cliente.",
   users: "Invita a tu equipo y define qué puede hacer cada persona. Los cambios aplican al instante.",
   config: "Corte del modelo, política activa y sesión.",
@@ -121,7 +126,8 @@ export function OperationsDashboard() {
   const subtitle = (
     <p className="tabular mt-1 flex items-center gap-2 text-[14px] text-ink-muted">
       <span className="size-2 rounded-full bg-brand-cyan" aria-hidden="true" />
-      Datos en vivo · corte {cutWeek.label} · {cutWeek.date} · {contracts.length} contratos
+      Datos en vivo · corte {cutWeek.label} · {cutWeek.date} · {contracts.length} contratos · E1 por contrato, horizonte
+      de 14 días
     </p>
   );
 
@@ -144,6 +150,7 @@ export function OperationsDashboard() {
         busy={data.loading}
         onRetry={data.retry}
         onAgenda={puede(data.user, "operar") ? () => navigate("agenda") : undefined}
+        onModel={() => navigate("model")}
         shape={view === "risk" ? "table" : view === "zones" ? "map" : view === "resumen" ? "dashboard" : "detail"}
       />
     );
@@ -374,6 +381,29 @@ export function OperationsDashboard() {
       );
       break;
 
+    case "cuotas":
+      content = (
+        <>
+          <ViewHeader title={VIEW_LABEL.cuotas} subtitle={<Intro view="cuotas" />} />
+          {data.user && (
+            <CuotasPanel
+              canOpen={(id) => contracts.some((c) => c.contractId === id)}
+              onOpenContract={(id) => openContract(id, "investigator")}
+            />
+          )}
+        </>
+      );
+      break;
+
+    case "model":
+      content = (
+        <>
+          <ViewHeader title={VIEW_LABEL.model} subtitle={<Intro view="model" />} />
+          <ModelPanel />
+        </>
+      );
+      break;
+
     case "config":
       content = (
         <>
@@ -421,6 +451,19 @@ export function OperationsDashboard() {
                 >
                   <RotateCcw className="size-4" aria-hidden="true" />
                   Restaurar base
+                </button>
+              }
+            />
+            <SettingRow
+              title="Entregable del panel"
+              hint="E1 · un riesgo por contrato: la cuota de las próximas 2 semanas vence sin cubrirse. Top 20 % redondeado hacia arriba (k = 99 de 492), pendiente de confirmar con Millennium. E2 (por cuota) está en Cuotas por vencer."
+              control={
+                <button
+                  type="button"
+                  onClick={() => navigate("model")}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-[8px] border border-line bg-white px-4 text-[14px] font-semibold text-ink hover:bg-surface"
+                >
+                  Ver entregables
                 </button>
               }
             />

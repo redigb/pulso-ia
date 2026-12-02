@@ -76,7 +76,7 @@ const MODULES = [
     kind: "Investiga",
     sub: "Distingue baja actividad real de una falla de GPS.",
     result: "Cero acciones automáticas sin revisión humana.",
-    chip: "Cobertura 92%",
+    chip: "Cobertura 90%",
     Icon: IconDiagnose,
   },
   {
@@ -218,7 +218,7 @@ export function SolutionSection() {
           style={revealDelay(2)}
           className="sr max-w-xl text-base leading-relaxed text-pretty text-[#475569] sm:text-lg lg:col-span-5 lg:pb-1.5"
         >
-          PULSE AI cruza la movilidad GPS del vehículo con el historial de pagos para pasar de cobrar tarde a prevenir a
+          Pulso IA cruza la movilidad GPS del vehículo con el historial de pagos para pasar de cobrar tarde a prevenir a
           tiempo.
         </p>
       </header>
@@ -305,12 +305,12 @@ export function SolutionSection() {
           className="sr flex scroll-mt-36 flex-col gap-6 border-t border-[#DCE4EF] pt-8 md:scroll-mt-28 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-10"
         >
           <div>
-            <h3 className="font-display text-lg font-bold text-[#101F50] sm:text-xl">Cómo actúa PULSE AI</h3>
+            <h3 className="font-display text-lg font-bold text-[#101F50] sm:text-xl">Cómo actúa Pulso IA</h3>
             <p className="mt-0.5 text-sm text-slate-600">Tres pasos, de la señal a la llamada</p>
           </div>
 
           {/* Pasos: el número es real (es una secuencia). La tarjeta activa sincroniza la gráfica de la izquierda. */}
-          <div ref={listRef} role="tablist" aria-label="Pasos de PULSE AI" aria-orientation="vertical" className="flex flex-1 flex-col gap-3">
+          <div ref={listRef} role="tablist" aria-label="Pasos de Pulso IA" aria-orientation="vertical" className="flex flex-1 flex-col gap-3">
             {MODULES.map((m, i) => {
               const on = active === i;
               return (

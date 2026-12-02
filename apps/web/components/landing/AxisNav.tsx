@@ -15,7 +15,7 @@ const SUMMARY: Record<(typeof SECTION_ITEMS)[number]["section"], string> = {
  */
 export function AxisNav() {
   return (
-    <nav aria-label="Ejes de PULSE AI" className="mx-auto max-w-7xl">
+    <nav aria-label="Ejes de Pulso IA" className="mx-auto max-w-7xl">
       <ol className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-4">
         {SECTION_ITEMS.map((item, i) => (
           <li key={item.href} className="sr" style={revealDelay(i)}>

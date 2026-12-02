@@ -472,7 +472,7 @@ export function GpsCycleMap() {
         <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-labelledby="gm-desc">
           <desc id="gm-desc">
             Mapa urbano con la ruta GPS de un vehículo de la flota. Del día 1 al 14 circula con normalidad; entre el
-            día 15 y el 22 reduce su movilidad dentro de la geocerca de alerta, donde PULSE AI interviene el día 16; el
+            día 15 y el 22 reduce su movilidad dentro de la geocerca de alerta, donde Pulso IA interviene el día 16; el
             día 30 la cuota vence protegida por un acuerdo preventivo.
           </desc>
           <defs>

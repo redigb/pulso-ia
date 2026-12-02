@@ -30,7 +30,7 @@ export function HeroGlassPanel() {
       </h1>
 
       <p className="glass-step mt-5 max-w-[46ch] text-[17px] leading-[1.6] text-[#C5D3EA]" style={step(1)}>
-        PULSE AI cruza la movilidad del vehículo con el historial de pago para estimar el riesgo de atraso,
+        Pulso IA cruza la movilidad del vehículo con el historial de pago para estimar el riesgo de atraso,
         distingue riesgo de falta de información y sugiere la siguiente acción.
       </p>
 
@@ -59,7 +59,7 @@ export function HeroGlassPanel() {
         </div>
         <div className="bg-[#0A1738]/70 px-4 py-3.5">
           <dt className="text-[13px] text-[#9FB3D6]">Cobertura GPS</dt>
-          <dd className="tabular mt-1.5 text-[24px] leading-none font-semibold text-white">92%</dd>
+          <dd className="tabular mt-1.5 text-[24px] leading-none font-semibold text-white">90%</dd>
         </div>
       </dl>
       <p className="glass-step mt-3 text-[13px] text-[#9FB3D6]" style={step(3)}>

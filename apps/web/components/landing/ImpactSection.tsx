@@ -4,10 +4,20 @@ import { PX_EASE, PX_FOCUS_DARK } from "./bentoTokens";
 import { ImpactVideo } from "./ImpactVideo";
 import { revealDelay } from "./reveal";
 import { formatFechaCorte, formatInt, formatPct, type PublicStats } from "@/lib/publicStats";
+import { DATOS_GPS, ENTREGABLES, METRICA_OFICIAL, VALIDACION, pct, type Entregable } from "@/lib/modelFacts";
 
+const [E1, E2] = ENTREGABLES;
+
+/** Cifras del baseline de referencia (lib/modelFacts): nada proyectado ni inventado. */
 const IMPACT = [
-  { value: "-38", unit: "%", label: "Mora temprana", detail: "Reducción proyectada en contratos intervenidos a tiempo.", tone: "text-[#FFD000]" },
-  { value: "14", unit: "días", label: "Margen previo", detail: "Ventana de acción antes del vencimiento de la cuota.", tone: "text-white" },
+  {
+    value: pct(E2.recallTest),
+    unit: "%",
+    label: `${METRICA_OFICIAL} por cuota`,
+    detail: `En test, el top 20 % de cuotas (E2) captura 8 de cada 10 que terminan en atraso.`,
+    tone: "text-[#FFD000]",
+  },
+  { value: "14", unit: "días", label: "Horizonte por contrato", detail: "E1 anticipa la cuota que vence en las próximas dos semanas.", tone: "text-white" },
   { value: "Top 20", unit: "%", label: "Foco semanal", detail: "Priorización de cartera para el equipo de cobranzas.", tone: "text-[#00DCEB]" },
   { value: "100", unit: "%", label: "Control humano", detail: "Ningún mensaje se envía sin aprobación del analista.", tone: "text-[#00DCEB]" },
 ];
@@ -91,6 +101,90 @@ function LiveSnapshot({ stats }: { stats: PublicStats }) {
   );
 }
 
+
+/** Una columna por entregable: qué predice, con qué datos y qué logró en test. */
+function DeliverableCard({ e }: { e: Entregable }) {
+  const share = Math.min(1, e.recallTest / e.techo);
+  return (
+    <li className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="font-data text-xs font-medium tracking-[0.14em] text-[#00DCEB] uppercase">
+          {e.id} · {formatInt(e.filas)} {e.unidad === "cuota" ? "cuotas" : "contratos"}
+        </p>
+        <p className="text-sm text-[#C9D6EA]">Prevalencia {e.prevalencia}</p>
+      </div>
+      <h3 className="font-display text-xl font-bold text-white">{e.nombre}</h3>
+      <dl className="space-y-2 text-sm leading-relaxed text-[#DCE4EF]">
+        <div>
+          <dt className="inline font-semibold text-white">Positivo: </dt>
+          <dd className="inline">{e.etiqueta}</dd>
+        </div>
+        <div>
+          <dt className="inline font-semibold text-white">Datos: </dt>
+          <dd className="inline">{e.informacion}</dd>
+        </div>
+      </dl>
+      <div className="mt-auto">
+        <p className="font-data text-3xl font-bold tabular-nums text-white">
+          {pct(e.recallTest)}
+          <span className="ml-1 text-base font-semibold text-[#C9D6EA]">% {METRICA_OFICIAL}</span>
+        </p>
+        <div
+          role="img"
+          aria-label={`${pct(e.recallTest)} % de un techo posible de ${pct(e.techo)} %`}
+          className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/10"
+        >
+          <span className="block h-full rounded-full bg-[#00DCEB]" style={{ width: `${e.recallTest * 100}%` }} />
+        </div>
+        <p className="font-data mt-1.5 text-xs text-[#C9D6EA] tabular-nums">
+          Techo posible {pct(e.techo)} % · k = {e.k}
+          {share >= 0.999 ? " · en el techo" : ""}
+        </p>
+        <p className="mt-3 text-sm leading-relaxed text-pretty text-[#C9D6EA]">{e.lectura}</p>
+      </div>
+    </li>
+  );
+}
+
+/** Los dos entregables del reto y las pruebas de que el modelo no mira el futuro. */
+function ModelEvidence() {
+  const checks = [
+    { value: formatInt(VALIDACION.antiFugaChecks), label: "comprobaciones anti-fuga", note: `${VALIDACION.antiFugaDiscrepancias} discrepancias` },
+    { value: String(VALIDACION.violacionesTargetE2), label: "violaciones de la regla E2", note: "target fiel a las bases" },
+    { value: DATOS_GPS.puntos, label: "puntos GPS procesados", note: `cobertura efectiva ${pct(DATOS_GPS.cobertura, 0)} %` },
+    { value: String(VALIDACION.pruebas), label: "pruebas automáticas", note: "walk-forward con purga" },
+  ];
+  return (
+    <div id="modelo" className="mt-14 scroll-mt-36 md:scroll-mt-28 lg:mt-20">
+      <div className="sr flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <div>
+          <p className="font-data text-xs font-medium tracking-[0.14em] text-[#00DCEB] uppercase">Dos entregables · una métrica</p>
+          <h3 className="font-display mt-2 text-2xl font-bold tracking-[-0.02em] text-white sm:text-3xl">
+            Lo que el modelo logra, sin maquillaje.
+          </h3>
+        </div>
+        <p className="max-w-md text-sm leading-relaxed text-[#C9D6EA]">
+          Resultados en el corte de test intocable del baseline de referencia. El Recall de E1 y el de E2 no se comparan:
+          miden objetivos distintos.
+        </p>
+      </div>
+      <ul className="sr mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2" style={revealDelay(1)}>
+        <DeliverableCard e={E1} />
+        <DeliverableCard e={E2} />
+      </ul>
+      <ul className="sr mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 lg:grid-cols-4" style={revealDelay(2)}>
+        {checks.map((c) => (
+          <li key={c.label} className="bg-[#101F50] p-4 sm:p-5">
+            <p className="font-data text-2xl font-bold tabular-nums text-white">{c.value}</p>
+            <p className="mt-1 text-sm font-semibold text-white">{c.label}</p>
+            <p className="text-xs text-[#C9D6EA]">{c.note}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function ImpactSection({ stats }: { stats?: PublicStats | null }) {
   const metrics = metricsFor(stats);
   return (
@@ -151,8 +245,8 @@ export function ImpactSection({ stats }: { stats?: PublicStats | null }) {
               <span className="block text-[#00DCEB]">Más intervención preventiva.</span>
             </h2>
             <p style={revealDelay(2)} className="sr mt-5 max-w-xl text-base leading-relaxed text-pretty text-[#DCE4EF] sm:text-lg">
-              Al anticipar el riesgo 14 días antes, Millennium concentra a su equipo en el 20% crítico y ayuda al conductor a
-              tiempo para que no pierda su herramienta de trabajo.
+              Al anticipar qué contratos y qué cuotas se van a atrasar, Millennium concentra a su equipo en el 20% crítico y
+              ayuda al conductor a tiempo para que no pierda su herramienta de trabajo.
             </p>
             <div className="sr mt-8" style={revealDelay(3)}>
               <Link
@@ -202,6 +296,8 @@ export function ImpactSection({ stats }: { stats?: PublicStats | null }) {
             </li>
           ))}
         </ul>
+
+        <ModelEvidence />
 
         {stats && <LiveSnapshot stats={stats} />}
       </div>

@@ -11,11 +11,11 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "PULSE AI · Adaptive Financial Intelligence",
-    template: "%s · PULSE AI",
+    default: "Pulso IA · Cobranza preventiva con IA",
+    template: "%s · Pulso IA",
   },
   description:
-    "Predicción de atrasos y asistencia inteligente para cobranzas: PULSE AI distingue riesgo estimado de ausencia de información y sugiere la siguiente acción.",
+    "Predicción de atrasos y asistencia inteligente para cobranzas: Pulso IA distingue riesgo estimado de ausencia de información y sugiere la siguiente acción.",
 };
 
 export const viewport: Viewport = {

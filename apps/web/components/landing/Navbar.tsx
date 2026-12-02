@@ -42,7 +42,7 @@ export function Navbar() {
       ].join(" ")}
     >
       <nav aria-label="Principal" className="flex h-[60px] items-center justify-between gap-4 pr-2.5 pl-4 sm:pl-5">
-        <Link href="/" aria-label="PULSE AI, inicio" className="rounded-[8px]">
+        <Link href="/" aria-label="Pulso IA, inicio" className="rounded-[8px]">
           <PulseLogo variant="dark" className="ink-on-dark" />
           <PulseLogo variant="light" className="ink-on-light" />
         </Link>

@@ -39,7 +39,7 @@ export function FooterSection() {
           <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12 lg:gap-12">
             {/* Marca */}
             <div className="sr md:col-span-2 lg:col-span-5">
-              <PulseLogo variant="dark" />
+              <PulseLogo variant="dark" layout="full" className="max-w-[340px]" />
               <p className="mt-5 max-w-sm text-[15px] leading-relaxed text-pretty text-[#C9D6EA]">
                 Inteligencia financiera preventiva que cruza movilidad vehicular
                 y pagos para proteger el crédito y la herramienta de trabajo.
@@ -128,7 +128,7 @@ export function FooterSection() {
             Prototipo con datos 100% simulados · Ningún mensaje se envía sin
             aprobación humana del analista.
           </p>
-          <p className="shrink-0">Equipo PULSE AI · Reto Millennium</p>
+          <p className="shrink-0">Equipo Pulso IA · Reto Millennium</p>
         </div>
       </div>
     </ScrollReveal>

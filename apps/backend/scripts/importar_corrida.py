@@ -139,16 +139,16 @@ def importar(conn, c: dict) -> int:
         cur.execute("UPDATE risk.predictions SET is_prioritized = true WHERE run_id = %s AND client_code = ANY(%s)",
                     (run_id, [x["cliente"] for x in sin_mora[:k]]))
 
-        # --- cuotas (Entregable 2) ------------------------------------------------------------
+        # --- cuotas (Entregable 2): solo las de la plantilla (sin contratos en mora al corte) ---
         plantilla = sorted((q for q in c["cuotas"] if q["en_plantilla"]), key=lambda q: (-q["p"], q["cliente"], q["n"]))
-        rank = {(q["cliente"], q["n"]): i for i, q in enumerate(plantilla, 1)}
         kq = math.ceil(TOP * len(plantilla))
         cur.executemany(
-            """INSERT INTO risk.installment_predictions (run_id, client_code, installment_number, due_date,
-                       probability, in_template, risk_rank, is_prioritized, feature_contributions)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-            [(run_id, q["cliente"], q["n"], q["vence"], q["p"], q["en_plantilla"], rank.get((q["cliente"], q["n"])),
-              rank.get((q["cliente"], q["n"]), kq + 1) <= kq, Jsonb(q["aportes"])) for q in c["cuotas"]],
+            """INSERT INTO risk.installment_predictions (run_id, cutoff_at, client_code, installment_number,
+                       due_date, probability, risk_level, risk_rank, is_prioritized, feature_contributions)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+            [(run_id, corte_at, q["cliente"], q["n"], q["vence"], q["p"],
+              "high" if q["p"] >= 0.5 else "medium" if q["p"] >= 0.25 else "low", i, i <= kq, Jsonb(q["aportes"]))
+             for i, q in enumerate(plantilla, 1)],
         )
         for m in c["metricas"].get("cuota", []):
             ini = _medianoche(m["corte"])
@@ -175,7 +175,7 @@ def main() -> None:
         run_id = importar(conn, c)
         conn.commit()
     print(f"Corrida {run_id} importada ({c['modelo']} {c['version']}, corte {c['corte']}): "
-          f"{len(c['contratos'])} contratos, {len(c['cuotas'])} cuotas. Es la vigente del panel.")
+          f"{len(c['contratos'])} contratos, {sum(q['en_plantilla'] for q in c['cuotas'])} cuotas. Es la vigente del panel.")
 
 
 if __name__ == "__main__":

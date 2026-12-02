@@ -76,6 +76,21 @@ def cumple_contract_alert(c: dict) -> str | None:
     return None
 
 
+MODELO = {"probability": (int, float), "score": (int, float), "rank": int, "prioritized": bool,
+          "excluded": bool, "rulesApplied": list, "signalState": str}
+
+
+def sin_modelo(c: dict) -> dict:
+    """El contrato sin el bloque `model` (lo calcula el servidor; el mock no lo trae)."""
+    return {k: v for k, v in c.items() if k != "model"}
+
+
+def modelo_valido(c: dict) -> bool:
+    m = c.get("model")
+    return (isinstance(m, dict) and set(MODELO) <= set(m) and _tipos(m, MODELO)
+            and 0 <= m["probability"] <= 1 and 0 <= m["score"] <= 1 and m["rank"] >= 1)
+
+
 # ML-0241 del mock (con los códigos que exige el esquema).
 ESPERADO_0241 = {
     "contractId": "CLI00241",
@@ -132,7 +147,8 @@ with TestClient(app) as cl:
     check(all(None not in c.values() for c in lista), "sin campos null (los opcionales se omiten)")
     check(all([s["week"] for s in c["weeklyActivityHistory"]] == SEMANAS_MOCK for c in lista), "semanas S43–S48 como WEEKS del panel")
     por = {c["contractId"]: c for c in lista}
-    check(por["CLI00241"] == ESPERADO_0241, "CLI00241 idéntico a ML-0241 del mock", por["CLI00241"])
+    check(sin_modelo(por["CLI00241"]) == ESPERADO_0241, "CLI00241 idéntico a ML-0241 del mock", por["CLI00241"])
+    check(all(modelo_valido(c) for c in lista), "cada contrato trae la salida del modelo (probabilidad, rank, reglas)")
     c187 = por["CLI00187"]
     check(c187["daysPastDue"] == 2 and c187["weeklyActivityHistory"][-1]["gpsPct"] == 31 and not c187["batteryAlert"],
           "CLI00187: 2 días de atraso, GPS 31 %, sin alerta de batería (→ SIN_SENAL en risk.ts)")
@@ -155,7 +171,7 @@ with TestClient(app) as cl:
           "corrida del seed 001: 30 contratos sin ficha web, igual cumplen ContractAlert")
     check(cl.get("/web/contract-alerts?run_id=999999", headers=H).status_code == 404, "corrida inexistente → 404")
     uno = cl.get("/web/contract-alerts/cli00241", headers=H)
-    check(uno.status_code == 200 and uno.json() == ESPERADO_0241, "GET de un contrato (código en minúsculas)")
+    check(uno.status_code == 200 and sin_modelo(uno.json()) == ESPERADO_0241, "GET de un contrato (código en minúsculas)")
     check(cl.get("/web/contract-alerts/ML-0241", headers=H).status_code == 422, "código con formato inválido → 422")
     check(cl.get("/web/contract-alerts/CLI00001", headers=H).status_code == 404, "contrato fuera de la corrida → 404")
 

@@ -1,8 +1,8 @@
 "use client";
 
 import type { ComponentType, SVGProps } from "react";
-import Link from "next/link";
-import { Activity, BrainCircuit, CalendarCheck, CalendarClock, FlaskConical, LayoutDashboard, Map as MapIcon, Radar, ScanSearch, Settings, Users } from "lucide-react";
+import { DropdownMenu } from "radix-ui";
+import { Activity, BrainCircuit, CalendarCheck, CalendarClock, ChevronsUpDown, FlaskConical, LayoutDashboard, LogOut, Map as MapIcon, Radar, ScanSearch, Settings, Users } from "lucide-react";
 import { PulseLogo } from "@/components/brand/PulseLogo";
 import { ROL_LABEL, puede, type Permiso, type Rol } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -20,7 +20,7 @@ type NavItem = {
 
 export const PORTFOLIO_NAV: NavItem[] = [
   { id: "resumen", label: "Resumen", short: "Resumen", icon: LayoutDashboard },
-  { id: "risk", label: "Risk Intelligence", short: "Riesgo", icon: Radar },
+  { id: "risk", label: "Contratos en riesgo", short: "Contratos", icon: Radar },
   { id: "cuotas", label: "Cuotas por vencer", short: "Cuotas", icon: CalendarClock },
   { id: "zones", label: "Mapa por zonas", short: "Zonas", icon: MapIcon },
   { id: "mobility", label: "Mobility DNA", short: "Movilidad", icon: Activity },
@@ -98,15 +98,26 @@ function NavButton({
   );
 }
 
-export function SidebarNav({ view, prioritized, onNavigate, user = null }: Props & { user?: SidebarUser }) {
+export function SidebarNav({
+  view,
+  prioritized,
+  onNavigate,
+  user = null,
+  onLogout,
+}: Props & { user?: SidebarUser; onLogout?: () => void }) {
   const name = user?.nombre ?? "—";
   const role = user ? (ROL_LABEL[user.rol as Rol] ?? user.rol) : "";
   return (
     <div className="flex h-full flex-col">
       <div className="px-5 pt-6 pb-8">
-        <Link href="/" aria-label="Pulso IA, volver al inicio" className="inline-flex rounded-[8px] focus-visible:outline-brand-cyan">
+        <button
+          type="button"
+          onClick={() => onNavigate("resumen")}
+          aria-label="Pulso IA, ir al resumen"
+          className="inline-flex rounded-[8px] focus-visible:outline-brand-cyan"
+        >
           <PulseLogo variant="dark" />
-        </Link>
+        </button>
       </div>
 
       <nav aria-label="Panel" className="flex-1 space-y-7 overflow-y-auto px-3">
@@ -137,17 +148,46 @@ export function SidebarNav({ view, prioritized, onNavigate, user = null }: Props
         </div>
       </nav>
 
-      <div className="mx-3 mt-6 mb-4 flex items-center gap-3 border-t border-white/10 px-2 pt-4">
-        <span
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#00A8E8] text-[13px] font-bold text-brand-navy"
-          aria-hidden="true"
-        >
-          {initials(name) || "?"}
-        </span>
-        <span className="min-w-0 leading-tight">
-          <span className="block truncate text-[14px] font-semibold text-white">{name}</span>
-          <span className="block truncate text-[12px] text-navy-ink first-letter:uppercase">{role}</span>
-        </span>
+      <div className="mx-3 mt-6 mb-4 border-t border-white/10 pt-3">
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger
+            disabled={!user}
+            aria-label="Menú de la cuenta"
+            className="flex w-full items-center gap-3 rounded-[8px] px-2 py-2 text-left transition-colors hover:bg-white/5 focus-visible:outline-brand-cyan data-[state=open]:bg-white/5"
+          >
+            <span
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#00A8E8] text-[13px] font-bold text-brand-navy"
+              aria-hidden="true"
+            >
+              {initials(name) || "?"}
+            </span>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block truncate text-[14px] font-semibold text-white">{name}</span>
+              <span className="block truncate text-[12px] text-navy-ink first-letter:uppercase">{role}</span>
+            </span>
+            {user && <ChevronsUpDown className="size-4 shrink-0 text-navy-ink" aria-hidden="true" />}
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              side="top"
+              align="start"
+              sideOffset={8}
+              className="z-50 min-w-[210px] rounded-[10px] border border-line bg-white p-1 text-[14px] text-ink shadow-lg"
+            >
+              <DropdownMenu.Label className="px-3 py-2 text-[12px] text-ink-muted">
+                {name} · {role}
+              </DropdownMenu.Label>
+              <DropdownMenu.Separator className="my-1 h-px bg-line" />
+              <DropdownMenu.Item
+                onSelect={() => onLogout?.()}
+                className="flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[6px] px-3 font-semibold outline-none data-[highlighted]:bg-surface"
+              >
+                <LogOut className="size-4" aria-hidden="true" />
+                Cerrar sesión
+              </DropdownMenu.Item>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
       </div>
     </div>
   );

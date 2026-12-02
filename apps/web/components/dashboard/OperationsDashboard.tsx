@@ -497,7 +497,7 @@ export function OperationsDashboard() {
   return (
     <div className="min-h-svh bg-surface lg:pl-[248px]">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] bg-brand-navy lg:block" aria-label="Navegación del panel">
-        <SidebarNav view={view} prioritized={prioritized} onNavigate={navigate} user={data.user} />
+        <SidebarNav view={view} prioritized={prioritized} onNavigate={navigate} user={data.user} onLogout={() => void data.logout()} />
       </aside>
 
       {/* Barra superior móvil */}
@@ -535,7 +535,7 @@ export function OperationsDashboard() {
         <SheetContent side="left" className="w-[280px] max-w-[85vw] border-white/10 bg-brand-navy p-0 text-white lg:hidden">
           <SheetTitle className="sr-only">Menú del panel</SheetTitle>
           <SheetDescription className="sr-only">Vistas de cartera y sistema.</SheetDescription>
-          <SidebarNav view={view} prioritized={prioritized} onNavigate={navigate} user={data.user} />
+          <SidebarNav view={view} prioritized={prioritized} onNavigate={navigate} user={data.user} onLogout={() => void data.logout()} />
         </SheetContent>
       </Sheet>
     </div>

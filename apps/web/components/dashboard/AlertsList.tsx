@@ -36,7 +36,7 @@ export function matchesFilter(r: RankedContract, filter: AlertFilter) {
   }
 }
 
-/** Risk Intelligence: ranking completo con filtros, búsqueda y corte de capacidad. */
+/** Contratos en riesgo (E1): ranking completo con filtros, búsqueda y corte de capacidad. */
 export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter, onQuery, onSelect }: Props) {
   const topPct = policy.capacidadTopPct;
   const [nivel, setNivel] = useState<RiskLevel | "todos">("todos");

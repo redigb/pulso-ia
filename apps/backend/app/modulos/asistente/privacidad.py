@@ -17,7 +17,7 @@ OMITIDO = "[dato omitido]"
 # Orden importa: primero lo más específico.
 _PATRONES = [
     re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"),                  # correos
-    re.compile(r"\bCLI\s*-?\s*\d{3,}\b", re.IGNORECASE),        # código de cliente (CLI10027)
+    re.compile(r"\bCLI\s*-?\s*\d{3,}\b", re.IGNORECASE),        # código de cliente (p. ej. CLI00000)
     re.compile(r"\b(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z])[A-Z0-9]{2,}-?[A-Z0-9]{3,}\b", re.IGNORECASE),  # placas / códigos de unidad
     re.compile(r"(?<![\w-])(?!\d{4}-\d{2}-\d{2}(?!\d))\+?\d[\d\s-]{6,}\d"),  # teléfonos, DNI, RUC, cuentas (no fechas ISO)
     re.compile(r"-?\d{1,3}\.\d{4,}\s*,\s*-?\d{1,3}\.\d{4,}"),   # pares de coordenadas

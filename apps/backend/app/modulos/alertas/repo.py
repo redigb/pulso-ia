@@ -13,22 +13,19 @@ _COLUMNAS_ALERTA = """
     ultima_gestion_en, ultima_gestion_resultado, proximo_seguimiento, soporte_estado, zona_id, estado_cartera
 """
 
-_CORRIDA_OK = "run_type = 'inference' AND run_status = 'success'"
-
-
 # --- corridas del modelo -------------------------------------------------------------
 
 def ultima_corrida(conn: Connection) -> dict | None:
     return conn.execute(
-        f"""SELECT run_id, cutoff_at, policy_version_id FROM risk.model_runs
-            WHERE {_CORRIDA_OK} ORDER BY cutoff_at DESC, run_id DESC LIMIT 1"""
+        """SELECT run_id, cutoff_at, policy_version_id FROM risk.model_runs
+            WHERE run_type = 'inference' AND run_status = 'success' ORDER BY cutoff_at DESC, run_id DESC LIMIT 1"""
     ).fetchone()
 
 
 def corrida(conn: Connection, run_id: int) -> dict | None:
     return conn.execute(
-        f"""SELECT run_id, cutoff_at, policy_version_id FROM risk.model_runs
-            WHERE run_id = %s AND {_CORRIDA_OK}""",
+        """SELECT run_id, cutoff_at, policy_version_id FROM risk.model_runs
+            WHERE run_id = %s AND run_type = 'inference' AND run_status = 'success'""",
         (run_id,),
     ).fetchone()
 
@@ -36,12 +33,12 @@ def corrida(conn: Connection, run_id: int) -> dict | None:
 def cortes(conn: Connection) -> list[dict]:
     """La última corrida exitosa de cada corte, del más reciente al más antiguo."""
     return conn.execute(
-        f"""SELECT DISTINCT ON (r.cutoff_at)
+        """SELECT DISTINCT ON (r.cutoff_at)
                    r.run_id, r.cutoff_at,
                    ((r.cutoff_at AT TIME ZONE 'America/Lima')::date - 1) AS fecha_corte,
                    (SELECT count(*) FROM risk.predictions p WHERE p.run_id = r.run_id) AS contratos
             FROM risk.model_runs r
-            WHERE {_CORRIDA_OK}
+            WHERE run_type = 'inference' AND run_status = 'success'
             ORDER BY r.cutoff_at DESC, r.run_id DESC"""
     ).fetchall()
 
@@ -151,7 +148,7 @@ def fin_gps(conn: Connection, cutoff_at):
     al último con GPS, sin pasar de corte + 7 días. En cortes históricos (o sin GPS posterior):
     el propio corte. El GPS es contexto para el analista: el puntaje solo usa datos hasta el corte."""
     return conn.execute(
-        f"""SELECT CASE WHEN %(c)s::timestamptz < (SELECT max(cutoff_at) FROM risk.model_runs WHERE {_CORRIDA_OK})
+        """SELECT CASE WHEN %(c)s::timestamptz < (SELECT max(cutoff_at) FROM risk.model_runs WHERE run_type = 'inference' AND run_status = 'success')
                         THEN %(c)s::timestamptz
                         ELSE GREATEST(%(c)s::timestamptz,
                                LEAST(%(c)s::timestamptz + make_interval(days => %(n)s),

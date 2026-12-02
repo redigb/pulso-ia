@@ -36,12 +36,19 @@ jobs:
     defaults:
       run:
         working-directory: apps/backend
+    # ── Credenciales de PRUEBA, no secretos ──────────────────────────────────────────────
+    # Este Postgres lo crea GitHub Actions dentro del runner solo para las pruebas: escucha en
+    # 127.0.0.1, tiene únicamente datos demo inventados (db/seeds) y se destruye al terminar el
+    # job. Por eso sus claves (ci/ci y las "...-sin-valor-real-...") están a la vista a propósito:
+    # no abren nada fuera de esta máquina temporal. Las credenciales de PRODUCCIÓN (pulso_admin,
+    # pulso_api, JWT_SECRET, GEMINI_API_KEY) viven solo en ~/pulso-ia/.env del VPS y en los
+    # secrets de GitHub (VPS_*); nunca pasan por el repositorio.
     services:
       postgres:
         image: postgres:15
         env:
           POSTGRES_USER: ci
-          POSTGRES_PASSWORD: ci
+          POSTGRES_PASSWORD: ci  # base efímera del runner (ver nota arriba)
           POSTGRES_DB: pulso_test
         ports: ["5432:5432"]
         options: >-
@@ -64,7 +71,10 @@ jobs:
             apps/backend/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
       - name: Migraciones + seed de demo + usuario mínimo de la API
-        run: python -m scripts.migrar --database-url postgresql://ci:ci@127.0.0.1:5432/pulso_test --seed-demo --rol-api pulso_api
+        # Postgres efímero de este job (services.postgres): la clave va aparte, por PGPASSWORD.
+        env:
+          PGPASSWORD: ci
+        run: python -m scripts.migrar --database-url postgresql://ci@127.0.0.1:5432/pulso_test --seed-demo --rol-api pulso_api
       - name: Pruebas de punta a punta (con el usuario mínimo, como en producción)
         run: python -W ignore -m tests
 

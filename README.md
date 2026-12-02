@@ -126,6 +126,9 @@ por seguridad: `ml/data/` está en el `.gitignore`.
 - No subas CSV/Excel con datos reales, ni capturas con datos de clientes. La única excepción son los
   dos CSV de `predicciones/`, que Millennium pide incluir en el repositorio.
 - Limpia las salidas de los notebooks antes de hacer commit (pueden mostrar filas reales).
+- Las claves visibles en `.github/workflows/backend.yml` (`ci:ci`, `…-sin-valor-real-…`) son de un
+  Postgres **efímero** que GitHub Actions crea y destruye en cada ejecución de las pruebas, con datos
+  demo inventados: no son secretos. Las de producción solo existen en el `.env` del VPS.
 - Secretos en `.env` (nunca se sube). Comparte un `.env.example` sin valores. El token de la API de
   GPS de Millennium es **confidencial**: solo va en `apps/backend/.env`.
 - **Privacidad:** no intentes identificar clientes ni reconstruir domicilios o rutinas. La base no

@@ -15,7 +15,7 @@ RUN pip install -r requirements.txt
 COPY app ./app
 COPY db/migrations ./db/migrations
 COPY db/seeds ./db/seeds
-COPY scripts/__init__.py scripts/migrar.py scripts/usuarios.py ./scripts/
+COPY scripts/__init__.py scripts/migrar.py scripts/usuarios.py scripts/importar_corrida.py ./scripts/
 
 # Sin privilegios de root dentro del contenedor.
 RUN useradd --system --uid 10001 --no-create-home pulso

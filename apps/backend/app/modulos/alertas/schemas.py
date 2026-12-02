@@ -54,6 +54,8 @@ class AlertaBase(BaseModel):
     soporte_estado: str | None
     # Zona diurna de operación (celda ~11 km). None si no hay datos o la zona tiene < 5 contratos.
     zona_id: str | None = None
+    estado_cartera: Literal["al_dia", "en_mora"] | None = Field(
+        None, description="en_mora = cuota vencida 7+ días sin completar al corte (ya en gestión)")
 
 
 class Alerta(AlertaBase):

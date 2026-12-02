@@ -100,6 +100,31 @@ Comprobar desde cualquier lado: `curl https://api.147-224-236-134.sslip.io/salud
 | Volver a una versión anterior | `API_IMAGE=ghcr.io/redigb/pulso-ia-api:<sha> docker compose -f docker-compose.prod.yml up -d api` |
 | Datos de demo (plan B si no hay modelo) | `docker compose -f docker-compose.prod.yml run --rm migrar python -m scripts.migrar --seed-demo` |
 | Respaldo manual | `./respaldar.sh` |
+| Importar una corrida del modelo (queda vigente) | `docker compose -f docker-compose.prod.yml run --rm -v ./corrida_panel.json:/tmp/c.json:ro migrar python -m scripts.importar_corrida /tmp/c.json` |
+
+### Cargar los datos reales del reto (una vez)
+
+La data confidencial no va en la imagen ni en el repo. Se arma en tu PC desde la base local
+`millennium_real` (contratos, cuotas y GPS **ya agregado**: sin coordenadas, solo indicadores
+diarios y la zona de ~11 km) y se envía por SSH directo a la base del servidor:
+
+```bash
+# En tu PC (apps/backend), con la base local arriba:
+docker compose exec -T db pg_dump -U millennium -d millennium_real --data-only --no-owner --no-privileges \
+  -t risk.contracts -t risk.installments -t risk.gps_ingestion_runs -t risk.gps_events -t risk.gps_daily \
+  | gzip > ../../ml/data/salidas/datos_reales_1nov.sql.gz
+gunzip -c ../../ml/data/salidas/datos_reales_1nov.sql.gz | ssh ubuntu@147.224.236.134 \
+  'cd ~/pulso-ia && docker compose -f docker-compose.prod.yml exec -T db psql -U pulso_admin -d pulso -q -v ON_ERROR_STOP=1'
+```
+
+Después, la corrida del modelo (la genera `ml/src/modelo/entrenar.py` en tu PC):
+
+```bash
+scp ../../ml/data/salidas/corrida_panel.json ubuntu@147.224.236.134:pulso-ia/
+# en el VPS: la fila «Importar una corrida del modelo» de la tabla de arriba; luego borrar el JSON
+```
+
+Cada corrida importada pasa a ser la vigente (la más reciente gana); las anteriores quedan como historial.
 
 ## Notas
 

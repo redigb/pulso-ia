@@ -10,7 +10,7 @@ _COLUMNAS_ALERTA = """
     risk_level, risk_rank, evidence_quality, feature_contributions,
     gps_coverage_7d, distance_ratio_7d_28d, estado_senal,
     explicacion_agente, recomendacion_agente, incertidumbre_agente,
-    ultima_gestion_en, ultima_gestion_resultado, proximo_seguimiento, soporte_estado, zona_id
+    ultima_gestion_en, ultima_gestion_resultado, proximo_seguimiento, soporte_estado, zona_id, estado_cartera
 """
 
 _CORRIDA_OK = "run_type = 'inference' AND run_status = 'success'"

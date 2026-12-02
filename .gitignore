@@ -73,3 +73,7 @@ desktop.ini
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Comprimidos de la data del reto (confidencial): nunca al repo
+*.rar
+*.7z

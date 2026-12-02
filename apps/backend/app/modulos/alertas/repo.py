@@ -46,6 +46,63 @@ def cortes(conn: Connection) -> list[dict]:
     ).fetchall()
 
 
+# --- predicción por cuota (Entregable 2, migración 009) --------------------------------
+
+def ultima_corrida_cuotas(conn: Connection, run_id: int | None = None) -> dict | None:
+    """La corrida pedida o la más reciente que trae predicciones por cuota."""
+    filtro = "AND r.run_id = %(run)s" if run_id is not None else ""
+    return conn.execute(
+        f"""SELECT r.run_id, r.cutoff_at,
+                   ((r.cutoff_at AT TIME ZONE 'America/Lima')::date - 1) AS fecha_corte
+            FROM risk.model_runs r
+            WHERE r.run_type = 'inference' AND r.run_status = 'success' {filtro}
+              AND EXISTS (SELECT 1 FROM risk.installment_predictions ip WHERE ip.run_id = r.run_id)
+            ORDER BY r.cutoff_at DESC, r.run_id DESC LIMIT 1""",
+        {"run": run_id},
+    ).fetchone()
+
+
+def cuotas_de_corrida(conn: Connection, run_id: int) -> list[dict]:
+    """Cuotas con su riesgo, ordenadas por rank. Agrega lo que ya se sabe de cada una:
+    el pago registrado (último Excel cargado), si el contrato ya está en mora y la última gestión."""
+    return conn.execute(
+        """SELECT ip.client_code, c.vehicle_code, ip.installment_number, ip.due_date,
+                  ip.probability, ip.risk_level, ip.risk_rank, ip.is_prioritized,
+                  ip.feature_contributions,
+                  pago.payment_count, pago.completed_date, pago.delay_days,
+                  COALESCE(mora.en_mora, false) AS en_mora,
+                  ult.creado_en AS ultima_gestion_en, ult.resultado AS ultima_gestion_resultado
+           FROM risk.installment_predictions ip
+           JOIN risk.contracts c ON c.client_code = ip.client_code
+           LEFT JOIN LATERAL (
+               SELECT i.payment_count, i.completed_date, i.delay_days
+               FROM risk.installments i
+               WHERE i.client_code = ip.client_code AND i.installment_number = ip.installment_number
+               ORDER BY i.source_cutoff DESC LIMIT 1
+           ) pago ON true
+           LEFT JOIN LATERAL (
+               -- Misma definición del reto: alguna cuota vencida hace 7+ días al corte, sin completar.
+               SELECT true AS en_mora
+               FROM risk.installments i
+               WHERE i.client_code = ip.client_code
+                 AND i.completed_date IS NULL
+                 AND i.due_date <= i.source_cutoff - 7
+                 AND i.source_cutoff = (SELECT max(source_cutoff) FROM risk.installments x
+                                        WHERE x.client_code = ip.client_code)
+               LIMIT 1
+           ) mora ON true
+           LEFT JOIN LATERAL (
+               SELECT g.creado_en, g.resultado
+               FROM cobranza.gestiones g
+               WHERE g.client_code = ip.client_code
+               ORDER BY g.creado_en DESC, g.id DESC LIMIT 1
+           ) ult ON true
+           WHERE ip.run_id = %s
+           ORDER BY ip.risk_rank NULLS LAST, ip.probability DESC, ip.client_code, ip.installment_number""",
+        (run_id,),
+    ).fetchall()
+
+
 # --- alertas -------------------------------------------------------------------------
 
 def alertas_de_corrida(conn: Connection, run_id: int) -> list[dict]:

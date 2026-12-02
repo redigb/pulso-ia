@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Query
 
 from app.core.db import Conn
@@ -8,6 +10,7 @@ from app.modulos.alertas.schemas import (
     EstadoSenal,
     Ficha,
     ListaAlertas,
+    ListaCuotas,
     MapaZonas,
     Simulacion,
     SimulacionIn,
@@ -50,6 +53,24 @@ def mapa_zonas(conn: Conn, _: UsuarioActual, run_id: int | None = None):
     """Mapa por zonas (~11 km): un círculo por zona con contratos y alertas priorizadas.
     Zonas con menos de 5 contratos se agrupan en 'otras_zonas'. Nunca hay posiciones reales."""
     return servicio.mapa(conn, run_id)
+
+
+@router.get("/alertas/cuotas", response_model=ListaCuotas)
+def cuotas_en_riesgo(
+    conn: Conn,
+    _: UsuarioActual,
+    run_id: int | None = None,
+    solo_priorizadas: bool = False,
+    solo_al_dia: bool = False,
+    desde: date | None = Query(None, description="Vencimiento desde (inclusive)"),
+    hasta: date | None = Query(None, description="Vencimiento hasta (inclusive)"),
+    buscar: str | None = Query(None, max_length=20, description="Código de cliente o placa"),
+    limite: int = Query(100, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+):
+    """Entregable 2: riesgo de atraso por cuota (7+ días o impaga al 30/11), ordenado por rank,
+    con el conteo por día de vencimiento para la agenda. 404 si el modelo aún no lo publicó."""
+    return servicio.cuotas(conn, run_id, solo_priorizadas, solo_al_dia, desde, hasta, buscar, limite, offset)
 
 
 @router.post("/alertas/simular", response_model=Simulacion)

@@ -121,6 +121,66 @@ def ficha(conn: Connection, client_code: str, run_id: int | None) -> dict:
     }
 
 
+def _estado_pago(c: dict) -> str:
+    if c["payment_count"] is None:
+        return "sin_dato"  # la cuota aún no aparece en el Excel cargado
+    if c["completed_date"] is not None:
+        return "pagada_con_atraso" if (c["delay_days"] or 0) >= 7 else "pagada_a_tiempo"
+    return "pago_parcial" if c["payment_count"] > 0 else "sin_pago"
+
+
+def cuotas(
+    conn: Connection,
+    run_id: int | None,
+    solo_priorizadas: bool,
+    solo_al_dia: bool,
+    desde,
+    hasta,
+    buscar: str | None,
+    limite: int,
+    offset: int,
+) -> dict:
+    """Entregable 2: qué cuota va a fallar y cuándo. Los totales son de toda la corrida; los
+    filtros solo recortan `items`."""
+    corrida = repo.ultima_corrida_cuotas(conn, run_id)
+    if corrida is None:
+        raise NoEncontrado(
+            "Corrida no encontrada" if run_id else "Todavía no hay predicciones por cuota"
+        )
+    filas = repo.cuotas_de_corrida(conn, corrida["run_id"])
+    for f in filas:
+        f["estado_pago"] = _estado_pago(f)
+
+    por_dia: dict = {}
+    for f in filas:
+        d = por_dia.setdefault(f["due_date"], {"fecha": f["due_date"], "cuotas": 0, "priorizadas": 0})
+        d["cuotas"] += 1
+        d["priorizadas"] += f["is_prioritized"]
+
+    vista = filas
+    if solo_priorizadas:
+        vista = [f for f in vista if f["is_prioritized"]]
+    if solo_al_dia:
+        vista = [f for f in vista if not f["en_mora"]]
+    if desde:
+        vista = [f for f in vista if f["due_date"] >= desde]
+    if hasta:
+        vista = [f for f in vista if f["due_date"] <= hasta]
+    if buscar:
+        q = buscar.strip().upper()
+        vista = [f for f in vista if q in f["client_code"] or q in f["vehicle_code"]]
+
+    return {
+        **corrida,
+        "total": len(filas),
+        "priorizadas": sum(f["is_prioritized"] for f in filas),
+        "al_dia": sum(not f["en_mora"] for f in filas),
+        "por_dia": [por_dia[k] for k in sorted(por_dia)],
+        "filtradas": len(vista),
+        "items": vista[offset : offset + limite],
+    }
+
+
 def mapa(conn: Connection, run_id: int | None) -> dict:
     """Círculos por zona diurna para la vista de mapa. Sin posiciones individuales."""
     p = priorizar(conn, run_id)

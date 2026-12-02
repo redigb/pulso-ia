@@ -40,6 +40,9 @@ def resumen_por_zona(filas: list[dict], visibles: Counter) -> dict:
             "contratos": contratos,
             "priorizadas": sum(f["priorizada"] for f in de_zona),
             "riesgo_promedio": round(sum(f["puntaje"] for f in de_zona) / contratos, 4),
+            # Capas del mapa: dónde falla la señal GPS y dónde cae la actividad real.
+            "sin_senal": sum(f["estado_senal"] in ("sin_senal", "sin_datos") for f in de_zona),
+            "caida_actividad": sum(f["estado_senal"] == "caida_actividad" for f in de_zona),
         })
     sin_zona = [f for f in filas if not f["zona_id"]]
     return {

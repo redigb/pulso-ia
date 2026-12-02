@@ -146,6 +146,46 @@ class Ficha(BaseModel):
     serie_gps: list[PuntoGps]
 
 
+EstadoPago = Literal["pagada_a_tiempo", "pagada_con_atraso", "pago_parcial", "sin_pago", "sin_dato"]
+
+
+class CuotaEnRiesgo(BaseModel):
+    """Entregable 2: una cuota por vencer con su probabilidad de atraso (7+ días o impaga al 30/11)."""
+
+    client_code: str
+    vehicle_code: str
+    installment_number: int
+    due_date: date
+    probability: float
+    risk_level: str | None
+    risk_rank: int | None = Field(description="1 = la cuota más riesgosa de la corrida")
+    is_prioritized: bool = Field(description="Entra en el top 20 %")
+    feature_contributions: dict[str, Any]
+    estado_pago: EstadoPago = Field(description="Lo registrado en el último Excel cargado")
+    delay_days: int | None
+    en_mora: bool = Field(description="El contrato ya tiene una cuota vencida hace 7+ días sin completar")
+    ultima_gestion_en: datetime | None
+    ultima_gestion_resultado: str | None
+
+
+class DiaVencimiento(BaseModel):
+    fecha: date
+    cuotas: int
+    priorizadas: int
+
+
+class ListaCuotas(BaseModel):
+    run_id: int
+    cutoff_at: datetime
+    fecha_corte: date
+    total: int
+    priorizadas: int
+    al_dia: int = Field(description="Cuotas de contratos sin mora: donde está la prevención")
+    por_dia: list[DiaVencimiento]
+    filtradas: int
+    items: list[CuotaEnRiesgo]
+
+
 class Zona(BaseModel):
     zona_id: str
     centro_lat: float = Field(description="Centro de la celda, no una posición real")
@@ -153,6 +193,8 @@ class Zona(BaseModel):
     contratos: int
     priorizadas: int
     riesgo_promedio: float
+    sin_senal: int = Field(0, description="Contratos con cobertura GPS < 50 % o sin datos (no es inactividad)")
+    caida_actividad: int = Field(0, description="Contratos con km de 7 días < 60 % de su promedio de 28")
 
 
 class OtrasZonas(BaseModel):

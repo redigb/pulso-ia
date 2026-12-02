@@ -233,4 +233,21 @@ with TestClient(app) as cl:
     final = cl.get("/web/contract-alerts", headers=H).json()
     check(all(cumple_contract_alert(c) is None for c in final), "tras las acciones, todo sigue cumpliendo ContractAlert")
 
+    # --- Entregable 2: riesgo por cuota (migración 009 + seed 004)
+    r = cl.get("/alertas/cuotas", headers=H)
+    check(r.status_code == 200, "GET /alertas/cuotas → 200", r.text[:300])
+    q = r.json()
+    check(q["total"] == 24 and len(q["items"]) == 24, "dos cuotas por cada uno de los 12 contratos", q["total"])
+    check([c["risk_rank"] for c in q["items"]] == list(range(1, 25)), "ordenadas por rank 1..24")
+    check(q["priorizadas"] == 5 and sum(c["is_prioritized"] for c in q["items"]) == 5, "top 20 % = ceil(4.8) = 5")
+    check(sum(d["cuotas"] for d in q["por_dia"]) == 24 and len(q["por_dia"]) == 2, "conteo por día de vencimiento")
+    check(all(c["estado_pago"] == "sin_dato" for c in q["items"]), "cuotas futuras: aún sin pago registrado")
+    solo = cl.get("/alertas/cuotas?solo_priorizadas=true&buscar=cli00", headers=H).json()
+    check(solo["filtradas"] == 5 and solo["total"] == 24, "filtros recortan items, no los totales")
+    primero = q["por_dia"][0]["fecha"]
+    dia = cl.get(f"/alertas/cuotas?desde={primero}&hasta={primero}", headers=H).json()
+    check(dia["filtradas"] == 12 and all(c["due_date"] == primero for c in dia["items"]), "filtro por día")
+    check(cl.get("/alertas/cuotas?run_id=999999", headers=H).status_code == 404, "corrida sin cuotas → 404")
+    check(cl.get("/alertas/cuotas").status_code == 401, "sin sesión → 401")
+
 print(f"\n{ok} comprobaciones del panel web OK")

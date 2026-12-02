@@ -1,4 +1,8 @@
-# Pulso IA
+<p align="center">
+  <img src="docs/assets/pulso-ia-logo.svg" alt="Pulso IA" width="360">
+</p>
+
+<h1 align="center">Pulso IA</h1>
 
 > Cobranza preventiva: anticipa qué contratos de leasing llegarán a 7+ días de atraso, explica por
 > qué y ayuda a cobranzas a actuar a tiempo.

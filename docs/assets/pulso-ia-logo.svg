@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -22 488 140" width="488" height="140" role="img" aria-label="Pulso IA">
+  <style>
+    .ruta{stroke-dasharray:1;stroke-dashoffset:0;animation:draw 7s ease-in-out infinite}
+    .sol{transform-box:fill-box;transform-origin:center;animation:sol 7s ease-in-out infinite}
+    .nombre{animation:nombre 7s ease-out infinite}
+    @keyframes draw{0%{stroke-dashoffset:1;opacity:0}2%{opacity:1}28%,100%{stroke-dashoffset:0;opacity:1}}
+    @keyframes sol{0%,18%{transform:scale(0);opacity:0}30%{transform:scale(1.25);opacity:1}38%,100%{transform:scale(1);opacity:1}
+      /* latido suave */}
+    @keyframes nombre{0%,22%{opacity:0;transform:translateX(-10px)}42%,100%{opacity:1;transform:none}}
+    @media (prefers-reduced-motion:reduce){.ruta,.sol,.nombre{animation:none}}
+  </style>
+  <defs>
+    <linearGradient id="g" x1="12" y1="80" x2="420" y2="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1D4BFF"/><stop offset="0.2" stop-color="#0A8BF0"/>
+      <stop offset="0.5" stop-color="#00C2EE"/><stop offset="1" stop-color="#00DCEB"/>
+    </linearGradient>
+    <mask id="m" maskUnits="userSpaceOnUse" x="-10" y="-10" width="460" height="130">
+      <rect x="-10" y="-10" width="460" height="130" fill="#fff"/>
+      <path d="M40 54H30L16 82H42L60 18L76 82H100" fill="none" stroke="#000" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M110 82H410" fill="none" stroke="#000" stroke-width="3.6" stroke-dasharray="10 8" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <rect x="-28" y="-22" width="488" height="140" rx="18" fill="#101F50"/>
+  <path class="ruta" pathLength="1" d="M46 54H30L16 82H42L60 18L76 82H418" fill="none" stroke="url(#g)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" mask="url(#m)"/>
+  <circle class="sol" cx="92" cy="22" r="11" fill="#FFC800"/>
+  <g class="nombre">
+  <path fill="#FFFFFF" d="M122.22 66.00V24.00H141.38Q147.15 24.00 151.34 25.87Q155.52 27.75 157.80 31.24Q160.07 34.74 160.07 39.52Q160.07 44.29 157.80 47.77Q155.52 51.24 151.34 53.13Q147.15 55.03 141.38 55.03H128.81L134.11 49.84V66.00ZM134.11 51.14 128.81 45.65H140.68Q144.41 45.65 146.24 44.03Q148.08 42.40 148.08 39.52Q148.08 36.63 146.24 35.00Q144.41 33.37 140.68 33.37H128.81L134.11 27.89Z"/>
+  <path fill="#FFFFFF" d="M186.09 66.83Q176.80 66.83 171.58 61.74Q166.37 56.65 166.37 47.30V24.00H178.26V46.94Q178.26 52.34 180.37 54.68Q182.48 57.03 186.19 57.03Q189.93 57.03 192.02 54.68Q194.12 52.34 194.12 46.94V24.00H205.80V47.30Q205.80 56.65 200.59 61.74Q195.37 66.83 186.09 66.83Z"/>
+  <path fill="#FFFFFF" d="M214.18 66.00V24.00H226.07V56.58H246.09V66.00Z"/>
+  <path fill="#FFFFFF" d="M265.78 66.83Q260.63 66.83 255.86 65.56Q251.09 64.28 248.10 62.25L252.00 53.46Q254.84 55.29 258.54 56.43Q262.23 57.58 265.86 57.58Q268.35 57.58 269.83 57.15Q271.31 56.72 271.99 55.95Q272.68 55.18 272.68 54.16Q272.68 52.74 271.39 51.90Q270.09 51.07 267.97 50.52Q265.86 49.98 263.32 49.44Q260.79 48.90 258.23 48.07Q255.68 47.24 253.56 45.89Q251.44 44.54 250.15 42.33Q248.85 40.11 248.85 36.75Q248.85 33.02 250.91 29.94Q252.97 26.86 257.10 25.02Q261.24 23.17 267.46 23.17Q271.55 23.17 275.54 24.09Q279.53 25.01 282.65 26.85L279.02 35.62Q276.01 34.00 273.07 33.21Q270.14 32.42 267.36 32.42Q264.91 32.42 263.41 32.93Q261.91 33.44 261.25 34.28Q260.59 35.13 260.59 36.16Q260.59 37.54 261.89 38.36Q263.19 39.17 265.31 39.69Q267.42 40.20 269.98 40.73Q272.53 41.25 275.07 42.07Q277.60 42.90 279.72 44.24Q281.83 45.58 283.13 47.77Q284.43 49.97 284.43 53.27Q284.43 56.94 282.36 60.02Q280.29 63.10 276.17 64.96Q272.04 66.83 265.78 66.83Z"/>
+  <path fill="#FFFFFF" d="M311.37 66.83Q306.33 66.83 302.05 65.21Q297.77 63.59 294.63 60.64Q291.50 57.69 289.76 53.70Q288.02 49.71 288.02 44.98Q288.02 40.25 289.76 36.29Q291.50 32.33 294.64 29.37Q297.77 26.40 302.04 24.79Q306.31 23.17 311.34 23.17Q316.41 23.17 320.66 24.78Q324.91 26.40 328.04 29.36Q331.17 32.31 332.91 36.28Q334.65 40.24 334.65 44.98Q334.65 49.72 332.91 53.71Q331.17 57.71 328.04 60.65Q324.91 63.60 320.66 65.22Q316.41 66.83 311.37 66.83ZM311.34 57.03Q313.75 57.03 315.81 56.17Q317.86 55.32 319.40 53.74Q320.94 52.16 321.80 49.94Q322.66 47.73 322.66 44.99Q322.66 42.26 321.81 40.05Q320.95 37.84 319.41 36.26Q317.87 34.68 315.81 33.83Q313.76 32.97 311.35 32.97Q308.94 32.97 306.87 33.83Q304.81 34.68 303.27 36.26Q301.73 37.85 300.87 40.06Q300.01 42.27 300.01 44.99Q300.01 47.72 300.86 49.94Q301.72 52.15 303.27 53.74Q304.81 55.33 306.87 56.18Q308.93 57.03 311.34 57.03Z"/>
+  <path fill="#00DCEB" d="M354.43 66.00V24.00H366.32V66.00Z"/>
+  <path fill="#00DCEB" d="M370.00 66.00 388.54 24.00H400.25L418.81 66.00H406.48L391.97 29.81H396.64L382.13 66.00ZM380.14 57.82 383.20 49.08H403.71L406.79 57.82Z"/>
+  </g>
+</svg>

@@ -32,12 +32,14 @@
   --line-strong: #c5d1e0;
 
   /* Estados semánticos: siempre punto/icono + etiqueta */
-  --risk-high-bg: #fff6cc;
-  --risk-high-dot: #ffd000;
-  --risk-mid-bg: #e6f0ff;
-  --risk-mid-dot: #0069d9;
-  --risk-low-bg: #e0fafc;
-  --risk-low-dot: #00dceb;
+  /* Escala ordinal de riesgo: naranja (actuar) → ámbar (revisar) → verde azulado apagado (seguimiento).
+     El color más intenso va al nivel que pide acción, nunca al más numeroso. */
+  --risk-high-bg: #ffeadf;
+  --risk-high-dot: #e8590c;
+  --risk-mid-bg: #fff4cc;
+  --risk-mid-dot: #e0a800;
+  --risk-low-bg: #e4f3f1;
+  --risk-low-dot: #6fa9a2;
   --risk-none-bg: #eef2f7;
   --risk-none-dot: #64748b;
 

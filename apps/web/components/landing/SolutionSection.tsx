@@ -65,9 +65,9 @@ const MODULES = [
     n: "1",
     title: "Detecta",
     kind: "Predice",
-    sub: "Cruza caída de kilómetros y pagos 14 días antes.",
-    result: "Score 0.72 detectado 14 días antes del vencimiento.",
-    chip: "Score 0.72",
+    sub: "El historial de pagos anticipa el atraso 14 días antes.",
+    result: "99 de 492 contratos priorizados 14 días antes del vencimiento.",
+    chip: "Top 20 % · 99",
     Icon: IconDetect,
   },
   {
@@ -83,9 +83,9 @@ const MODULES = [
     n: "3",
     title: "Prioriza",
     kind: "Adapta",
-    sub: "Ajusta umbrales según temporada sin tocar código.",
-    result: "Umbral 0.60 configurable por ciclo, sin despliegues.",
-    chip: "Umbral 0.60",
+    sub: "Ajusta la capacidad y las reglas según temporada sin tocar código.",
+    result: "Capacidad Top % configurable por ciclo, sin despliegues.",
+    chip: "Top 20 %",
     Icon: IconAdapt,
   },
 ] as const;
@@ -100,14 +100,14 @@ const SCENARIOS: Record<
     tag: "A",
     edge: "border-l-[#FFD000]",
     verdict: "Alerta preventiva válida",
-    why: "GPS sano y la ruta cae 38%: el score sube a 0.72 y un analista llama antes del vencimiento.",
+    why: "GPS sano y la ruta cae 38%: confirma lo que ya dice el historial de pagos y un analista llama antes del vencimiento.",
   },
   fault: {
     tab: "Caso B: Corte de señal GPS — No castigar",
     tag: "B",
     edge: "border-l-[#00DCEB]",
     verdict: "Sin señal no es inactividad",
-    why: "6 h sin lectura por voltaje bajo: el score se congela en 0.41 y se abre revisión técnica, sin penalizar.",
+    why: "6 h sin lectura por voltaje bajo: el puntaje no cambia y se abre revisión técnica, sin penalizar.",
   },
 };
 
@@ -218,8 +218,8 @@ export function SolutionSection() {
           style={revealDelay(2)}
           className="sr max-w-xl text-base leading-relaxed text-pretty text-[#475569] sm:text-lg lg:col-span-5 lg:pb-1.5"
         >
-          Pulso IA cruza la movilidad GPS del vehículo con el historial de pagos para pasar de cobrar tarde a prevenir a
-          tiempo.
+          Pulso IA anticipa el atraso con el historial de pagos y usa el GPS del vehículo como evidencia para pasar de
+          cobrar tarde a prevenir a tiempo.
         </p>
       </header>
 
@@ -243,7 +243,7 @@ export function SolutionSection() {
               <span className={`size-2 rounded-full ${active === 0 && scenario === "drop" ? "bg-[#FFD000]" : "bg-[#00DCEB]"}`} aria-hidden="true" />
               <span key={`${mod.n}-${scenario}`} className="px-swap">
                 {mod.title} ·{" "}
-                <span className="font-data tabular-nums">{scenario === "fault" && active === 0 ? "Score 0.41" : mod.chip}</span>
+                <span className="font-data tabular-nums">{scenario === "fault" && active === 0 ? "Sin señal · no penaliza" : mod.chip}</span>
               </span>
             </p>
           </div>

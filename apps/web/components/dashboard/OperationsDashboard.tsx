@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Activity, AlertTriangle, Check, ChevronDown, FlaskRound, Handshake, LogOut, Menu, RotateCcw, ScanSearch } from "lucide-react";
+import { Activity, AlertTriangle, Check, ChevronDown, FlaskRound, Handshake, LogOut, Menu, RotateCcw, ScanSearch, Sparkles } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { PulseLogo } from "@/components/brand/PulseLogo";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -43,7 +43,7 @@ const VIEW_INTRO: Record<DashboardView, string> = {
   risk: "Ranking por contrato (E1): ¿qué contratos tendrán una cuota atrasada en los próximos 14 días? Incluye los que ya están en mora. Para actuar cuota por cuota antes del vencimiento, usa Cuotas por vencer (E2).",
   cuotas:
     "E2: qué cuota va a fallar y cuándo, entre clientes que no están en mora. Es otra pregunta que el ranking por contrato (E1): un contrato puede no estar arriba en el ranking y tener una cuota en riesgo aquí.",
-  zones: "Dónde opera la cartera de día: un círculo por zona de ~11 km con sus alertas priorizadas.",
+  zones: "Dónde opera la cartera de día: una celda por zona de ~11 km con sus alertas priorizadas.",
   investigator: "Ficha del contrato: puntaje, evidencia, movilidad y siguiente acción. Todo pasa por revisión humana.",
   policy: "Ajusta las Reglas Lego, mira con el motor del servidor qué contratos entran y salen de la cola, y publica. Solo supervisor y administrador.",
   model: "Qué predice cada entregable del reto, cómo rindió en test (Recall@20%) y qué falta confirmar.",
@@ -148,7 +148,7 @@ export function OperationsDashboard() {
   const subtitle = (
     <p className="tabular mt-1 flex items-center gap-2 text-[14px] text-ink-muted">
       <span className={cn("size-2 rounded-full", data.demo ? "bg-brand-yellow" : "bg-brand-cyan")} aria-hidden="true" />
-      {data.demo ? "Datos ficticios de demostración" : "Datos en vivo"} · corte {cutWeek.label} · {cutWeek.date} · {contracts.length} contratos · E1 por contrato, horizonte
+      {data.demo ? "Datos ficticios de demostración · corte" : "Último corte del modelo:"} {cutWeek.label} · {cutWeek.date} · {contracts.length} contratos · E1 por contrato, horizonte
       de 14 días
     </p>
   );
@@ -301,7 +301,27 @@ export function OperationsDashboard() {
           <ViewHeader
             title={VIEW_LABEL.investigator}
             subtitle={<Intro view="investigator" />}
-            actions={picker("investigator")}
+            actions={
+              <>
+                {!data.demo && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFichaTab("evidencia");
+                      // La pestaña monta el asistente en el siguiente render; luego se baja hasta él.
+                      requestAnimationFrame(() =>
+                        document.getElementById("asistente")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                      );
+                    }}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-[8px] border border-brand-blue bg-white px-4 text-[14px] font-semibold text-brand-blue transition-colors duration-150 hover:bg-blue-soft"
+                  >
+                    <Sparkles className="size-4" aria-hidden="true" />
+                    Preguntar al asistente
+                  </button>
+                )}
+                {picker("investigator")}
+              </>
+            }
           />
           <ContractProfile ref={profileRef} item={selected} topPct={policy.capacidadTopPct} />
           <TabsPrimitive.Root value={fichaTab} onValueChange={(v) => setFichaTab(v as FichaTab)} className="space-y-4">
@@ -333,7 +353,7 @@ export function OperationsDashboard() {
                 />
               </div>
               {!data.demo && (
-                <div className="mt-4">
+                <div id="asistente" className="mt-4 scroll-mt-6">
                   <AsistenteIA key={`${selected.contract.contractId}-asistente`} clientCode={selected.contract.contractId} />
                 </div>
               )}
@@ -430,6 +450,7 @@ export function OperationsDashboard() {
               me={data.user}
               canOpen={(id) => contracts.some((c) => c.contractId === id)}
               onOpenContract={(id) => openContract(id, "investigator", "gestion")}
+              topContract={ranked[0]?.contract.contractId}
             />
           )}
         </>
@@ -474,7 +495,7 @@ export function OperationsDashboard() {
       content = (
         <>
           <ViewHeader title={VIEW_LABEL.config} subtitle={<Intro view="config" />} />
-          <section className="max-w-[720px] divide-y divide-line rounded-[12px] border border-line bg-white">
+          <section className="divide-y divide-line rounded-[12px] border border-line bg-white">
             <SettingRow
               title="Semana de corte"
               hint="El motor solo usa datos iguales o anteriores a esta semana."

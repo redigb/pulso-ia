@@ -59,6 +59,8 @@ Reglas estrictas:
    Nunca sugieras presión, amenazas ni acciones legales.
 6. Español claro y breve: máximo 140 palabras, con viñetas. Traduce los nombres de variables a lenguaje simple.
 7. En "variables_que_mas_pesan", un valor positivo sube el riesgo y uno negativo lo baja.
+   NUNCA muestres esos valores (son log-odds y el analista no los entiende): dilo con palabras,
+   "pesa mucho" (1.5 o más), "pesa bastante" (0.5 a 1.5) o "pesa poco" (menos de 0.5).
 
 Significado de las variables:
 {json.dumps(GLOSARIO, ensure_ascii=False, indent=0)}

@@ -8,11 +8,28 @@ import { cn } from "@/lib/utils";
 const MAX_PREGUNTAS = 6;
 const SUGERENCIAS = ["¿Qué pesa más en su riesgo?", "¿El GPS cambia algo aquí?", "¿Cómo abordo la llamada preventiva?"];
 
+/**
+ * Aportes del modelo en log-odds ("(+2.09)") → palabras que un gestor entiende. El servidor ya le pide
+ * a Gemini que no los muestre; esto cubre respuestas anteriores o un modelo que no obedezca.
+ */
+function pesoLegible(texto: string): string {
+  // "(+2.09)", "(−0.21)", "(peso: 2.093)", "(aporte 0.71)". No toca "(98.5%)" ni "(puesto 1 de 492)".
+  const patron =
+    /\(\s*(?:(?:peso|aporte|contribuci[oó]n|valor|log-odds)\s*:?\s*([+\-−]?\s?\d+(?:[.,]\d+)?)|([+\-−]\s?\d+(?:[.,]\d+)?))\s*\)/gi;
+  return texto.replace(patron, (_, conEtiqueta: string | undefined, conSigno: string | undefined) => {
+    const num = conEtiqueta ?? conSigno ?? "";
+    const v = Number(num.replace(/[\s−]/g, (c) => (c === "−" ? "-" : "")).replace(",", "."));
+    if (!Number.isFinite(v)) return "";
+    const fuerza = Math.abs(v) >= 1.5 ? "mucho" : Math.abs(v) >= 0.5 ? "bastante" : "poco";
+    return v >= 0 ? `(sube ${fuerza})` : `(baja ${fuerza})`;
+  });
+}
+
 /** **negrita** → <strong>; el resto, texto plano (nunca HTML del LLM). */
 function Texto({ texto }: { texto: string }) {
   return (
     <div className="space-y-1 text-[14px] leading-[1.55] text-ink">
-      {texto.split("\n").filter((l) => l.trim()).map((linea, i) => (
+      {pesoLegible(texto).split("\n").filter((l) => l.trim()).map((linea, i) => (
         <p key={i}>
           {linea.split(/(\*\*[^*]+\*\*)/g).map((parte, j) =>
             parte.startsWith("**") && parte.endsWith("**") ? <strong key={j}>{parte.slice(2, -2)}</strong> : parte.replace(/^\s*[*-]\s+/, "• "),

@@ -24,7 +24,7 @@ export const RISK_META: Record<
     bg: "bg-risk-high-bg",
     dot: "bg-risk-high-dot",
     text: "text-ink",
-    bar: "#FFD000",
+    bar: "#E8590C",
   },
   medio: {
     label: "Medio",
@@ -32,7 +32,7 @@ export const RISK_META: Record<
     bg: "bg-risk-mid-bg",
     dot: "bg-risk-mid-dot",
     text: "text-ink",
-    bar: "#0069D9",
+    bar: "#E0A800",
   },
   bajo: {
     label: "Bajo",
@@ -40,7 +40,7 @@ export const RISK_META: Record<
     bg: "bg-risk-low-bg",
     dot: "bg-risk-low-dot",
     text: "text-ink",
-    bar: "#00DCEB",
+    bar: "#9CC5C0",
   },
   insuficiente: {
     label: "Insuficiente",

@@ -76,7 +76,7 @@ export function LegoRulesPanel({ id, policy, total, movedCount, onChange, live =
         </p>
       )}
 
-      <div className="grid gap-x-8 gap-y-7 px-5 py-6 md:grid-cols-2 xl:grid-cols-4">
+      <div className={cn("grid gap-x-8 gap-y-7 px-5 py-6 md:grid-cols-2", live ? "xl:grid-cols-3" : "xl:grid-cols-4")}>
         <Control
           label="Capacidad de gestión (Top %)"
           value={total ? `${policy.capacidadTopPct}% · ${topCount(total, policy.capacidadTopPct)}` : `${policy.capacidadTopPct}%`}
@@ -95,12 +95,14 @@ export function LegoRulesPanel({ id, policy, total, movedCount, onChange, live =
           </p>
         </Control>
 
+        {/* Datos en vivo: el modelo no usa GPS en el puntaje, así que este control no se muestra
+            (un control desactivado solo invita a preguntar por qué está). */}
+        {!live && (
         <Control
           label="Peso movilidad GPS vs. pagos"
-          value={live ? "No aplica" : `${policy.pesoMovilidad} / ${policy.pesoPagos}`}
+          value={`${policy.pesoMovilidad} / ${policy.pesoPagos}`}
         >
           <Slider
-            disabled={live}
             aria-label="Peso de movilidad GPS; el peso de pagos es el complemento"
             min={0}
             max={100}
@@ -108,7 +110,6 @@ export function LegoRulesPanel({ id, policy, total, movedCount, onChange, live =
             value={[policy.pesoMovilidad]}
             onValueChange={([v]) => set({ pesoMovilidad: v, pesoPagos: 100 - v })}
           />
-          {!live && (<>
           <div className="mt-2.5 flex h-1.5 overflow-hidden rounded-full" aria-hidden="true">
             <span
               className="bg-brand-cyan transition-[width] duration-200 ease-out"
@@ -120,13 +121,8 @@ export function LegoRulesPanel({ id, policy, total, movedCount, onChange, live =
             <span>Movilidad {policy.pesoMovilidad}%</span>
             <span>Pagos {policy.pesoPagos}%</span>
           </div>
-          </>)}
-          {live && (
-            <p className="mt-2 text-[12px] leading-[1.45] text-ink-muted">
-              El modelo puntúa con el historial de pagos; el GPS se usa como evidencia y en las reglas de abajo.
-            </p>
-          )}
         </Control>
+        )}
 
         <Control label="Umbral caída de actividad" value={`${policy.umbralCaidaActividadPct}%`.replace("-", "−")}>
           <Slider
@@ -150,6 +146,12 @@ export function LegoRulesPanel({ id, policy, total, movedCount, onChange, live =
           />
         </div>
       </div>
+      {live && (
+        <p className="border-t border-line px-5 py-3 text-[13px] text-ink-muted">
+          El puntaje sale del historial de pagos. El GPS no lo cambia: entra solo en las reglas de caída de actividad y
+          de falta de señal, y como evidencia en la ficha.
+        </p>
+      )}
     </section>
   );
 }

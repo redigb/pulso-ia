@@ -9,8 +9,8 @@ import { ScrollReveal } from "./ScrollReveal";
 
 const MODULES = [
   {
-    name: "Modelo Híbrido",
-    role: "Predice el atraso cruzando GPS y pagos.",
+    name: "Modelo de riesgo",
+    role: "Predice el atraso con el historial de pagos.",
   },
   {
     name: "Reglas Lego",
@@ -41,8 +41,8 @@ export function FooterSection() {
             <div className="sr md:col-span-2 lg:col-span-5">
               <PulseLogo variant="dark" layout="full" className="max-w-[340px]" />
               <p className="mt-5 max-w-sm text-[15px] leading-relaxed text-pretty text-[#C9D6EA]">
-                Inteligencia financiera preventiva que cruza movilidad vehicular
-                y pagos para proteger el crédito y la herramienta de trabajo.
+                Inteligencia financiera preventiva que anticipa el atraso con los pagos
+                y usa el GPS como evidencia para proteger el crédito y la herramienta de trabajo.
               </p>
               <p className="mt-6 inline-flex items-center gap-2 rounded-full border border-[#00DCEB]/35 bg-white/5 px-3.5 py-1.5 text-[13px] font-medium text-[#DCE4EF]">
                 <span

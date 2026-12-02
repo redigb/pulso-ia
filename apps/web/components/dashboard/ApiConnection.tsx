@@ -12,7 +12,7 @@ type BarProps = {
   user: Usuario | null;
   loading: boolean;
   error: string;
-  /** Corte cargado, p. ej. "S48 · 29 Nov 2026". */
+  /** Corte cargado, p. ej. "S48 · 29 Nov 2026". Ya no se muestra aquí: el subtítulo de cada vista lo dice. */
   cutLabel?: string;
   onLogout: () => void;
   onRetry: () => void;
@@ -22,11 +22,11 @@ const STATUS_TEXT: Record<Exclude<DataStatus, "anon">, string> = {
   loading: "Cargando datos del servidor…",
   "no-cut": "Conectado · esperando el primer corte del modelo",
   error: "Conectado · el servidor no respondió",
-  ready: "Datos en vivo",
+  ready: "Conectado al servidor",
 };
 
 /** Franja discreta sobre el contenido: sesión, estado de los datos y salida. */
-export function ApiConnectionBar({ status, user, loading, error, cutLabel, onLogout, onRetry }: BarProps) {
+export function ApiConnectionBar({ status, user, loading, error, onLogout, onRetry }: BarProps) {
   if (status === "anon") return null;
   const ready = status === "ready";
   // Con datos cargados, un fallo posterior (p. ej. al cambiar de corte) se avisa aquí.
@@ -49,7 +49,6 @@ export function ApiConnectionBar({ status, user, loading, error, cutLabel, onLog
         />
         <span className="truncate">
           {STATUS_TEXT[status]}
-          {ready && cutLabel && <> · corte {cutLabel}</>}
           {user && (
             <>
               {" · "}

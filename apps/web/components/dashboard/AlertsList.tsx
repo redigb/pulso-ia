@@ -55,6 +55,8 @@ export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter
   const pagina = pag.clave === clave ? Math.min(pag.n, ultima) : 0;
   const rows = filtrados.slice(pagina * porPagina, (pagina + 1) * porPagina);
   const lastTopRank = ranked.filter((r) => r.inTop).length;
+  // Sin una medición real de km 7d/28d en la corrida, la columna Δ actividad no aporta: se oculta.
+  const conActividad = ranked.some((r) => !r.contract.model || r.contract.model.distanceRatio7d28d != null);
 
   const filters: { id: AlertFilter; label: string }[] = [
     { id: "todos", label: "Todos" },
@@ -157,7 +159,7 @@ export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter
       {rows.length > 0 && (
         <>
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[760px] border-collapse text-[14px]">
+            <table className="w-full min-w-[620px] border-collapse text-[14px] xl:min-w-[760px]">
               <caption className="sr-only">
                 Contratos ordenados por riesgo final. Selecciona una fila para abrir su ficha.
               </caption>
@@ -169,7 +171,7 @@ export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter
                     ["Riesgo", ""],
                     ["Puntaje", "text-right"],
                     ["Atraso", "text-right"],
-                    ["Δ actividad", "text-right"],
+                    ...(conActividad ? [["Δ actividad", "hidden text-right xl:table-cell"]] : []),
                     ["Telemetría", ""],
                     ["Estado", ""],
                   ].map(([h, cls]) => (
@@ -237,9 +239,11 @@ export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter
                         >
                           {r.snapshot.daysPastDue > 0 ? `${r.snapshot.daysPastDue} d` : "Al día"}
                         </td>
+                        {conActividad && (
                         <td
                           className={cn(
-                            "tabular px-3 py-3 text-right",
+                            // Columna secundaria: debajo de 1280 px la tabla no cabe junto al menú y se oculta.
+                            "tabular hidden px-3 py-3 text-right xl:table-cell",
                             unreliable ? "text-ink-muted line-through decoration-ink-muted/60" : "text-ink",
                           )}
                           title={unreliable ? "Kilómetros no confiables: cobertura GPS baja" : undefined}
@@ -248,6 +252,7 @@ export function AlertsList({ ranked, policy, filter, query, selectedId, onFilter
                             ? "—"
                             : signedPct(r.snapshot.activityChangePct)}
                         </td>
+                        )}
                         <td className="px-3 py-3">
                           <GpsBadge status={r.snapshot.gpsQualityStatus} />
                         </td>

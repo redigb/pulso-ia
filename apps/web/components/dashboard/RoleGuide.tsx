@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, Lock } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowRight, ChevronDown, Lock } from "lucide-react";
 import { ROL_LABEL, type Rol, type Usuario } from "@/lib/api";
 import { ENTREGABLES, METRICA_OFICIAL, pct } from "@/lib/modelFacts";
 import { cn } from "@/lib/utils";
@@ -47,15 +48,31 @@ export function RoleGuide({ user, onNavigate }: { user: Usuario; onNavigate: (v:
   const rol: Rol = user.rol === "admin" || user.rol === "supervisor" ? user.rol : "analista";
   const guia = GUIA[rol];
   const pasos = guia.pasos.filter((p) => canSee(p.vista, user));
+  const { open, setOpen } = useGuiaAbierta(user.id);
   return (
     <section aria-labelledby="rol-title" className="rounded-[12px] border border-line bg-white p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="rol-title" className="text-[17px] font-semibold text-ink">
           Tu trabajo como {ROL_LABEL[rol].toLowerCase()}
         </h2>
-        <RolChips actual={rol} />
+        <div className="flex items-center gap-2">
+          <span className="hidden sm:block">
+            <RolChips actual={rol} />
+          </span>
+          <button
+            type="button"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            aria-controls="rol-guia"
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-[8px] px-2 text-[13px] font-semibold text-brand-blue hover:bg-surface"
+          >
+            {open ? "Ocultar guía" : "Ver guía"}
+            <ChevronDown className={cn("size-4 transition-transform duration-150", open && "rotate-180")} aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <p className="mt-1 text-[14px] text-ink-muted">{guia.foco}</p>
+      <div id="rol-guia" hidden={!open}>
       <ol className="mt-4 grid gap-3 md:grid-cols-3">
         {pasos.map((p, i) => (
           <li key={p.vista} className="flex flex-col justify-between gap-3 rounded-[8px] border border-line bg-surface p-3">
@@ -81,8 +98,30 @@ export function RoleGuide({ user, onNavigate }: { user: Usuario; onNavigate: (v:
         <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         {guia.noHace}
       </p>
+      </div>
     </section>
   );
+}
+
+/**
+ * La guía se abre completa la primera vez que el usuario entra en este navegador. Después (y siempre en
+ * móvil, donde empuja los KPI fuera de la pantalla) queda plegada en una línea con "Ver guía".
+ */
+function useGuiaAbierta(userId: number) {
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    const clave = `pulso.guia-rol.v1.${userId}`;
+    try {
+      const vista = window.localStorage.getItem(clave) === "1";
+      window.localStorage.setItem(clave, "1");
+      const movil = window.matchMedia("(max-width: 767px)").matches;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- preferencia guardada en el navegador: solo existe en el cliente
+      if (vista || movil) setOpen(false);
+    } catch {
+      /* sin localStorage (modo privado estricto): la guía queda abierta */
+    }
+  }, [userId]);
+  return { open, setOpen };
 }
 
 /** Los tres roles, con el de la sesión resaltado: deja ver de un vistazo quién hace qué. */

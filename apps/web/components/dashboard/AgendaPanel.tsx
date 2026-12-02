@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { AlertCircle, CalendarClock, Check, ChevronRight, Loader2, RefreshCw, X } from "lucide-react";
+import { AlertCircle, CalendarCheck, CalendarClock, Check, ChevronRight, Loader2, RefreshCw, X } from "lucide-react";
 import {
   CANAL_LABEL,
   RESULTADO_LABEL,
@@ -407,10 +407,13 @@ export function AgendaPanel({
   me,
   canOpen,
   onOpenContract,
+  topContract,
 }: {
   me: Usuario;
   canOpen: (clientCode: string) => boolean;
   onOpenContract: (clientCode: string) => void;
+  /** Primer contrato del ranking: el estado vacío lleva directo a registrar su acuerdo. */
+  topContract?: string;
 }) {
   const [dias, setDias] = useState<number>(7);
   const [items, setItems] = useState<Seguimiento[]>([]);
@@ -510,11 +513,45 @@ export function AgendaPanel({
           </p>
         ) : items.length === 0 ? (
           <div className="px-5 py-10 text-center">
-            <p className="text-[15px] font-semibold text-ink">Sin acuerdos pendientes en los próximos {dias} días</p>
-            <p className="mx-auto mt-1 max-w-[46ch] text-[13px] text-ink-muted">
-              Los acuerdos se registran desde la ficha del contrato, en la pestaña “Acuerdo y apoyo técnico”. Aparecen
-              aquí en su fecha de seguimiento.
+            <CalendarCheck className="mx-auto size-8 text-brand-blue" strokeWidth={1.75} aria-hidden="true" />
+            <p className="mt-3 text-[15px] font-semibold text-ink">Sin acuerdos pendientes en los próximos {dias} días</p>
+            <p className="mx-auto mt-1 max-w-[52ch] text-[13px] text-ink-muted">
+              Cuando un gestor pacta una fecha de pago con el cliente, la registra en la ficha del contrato (pestaña
+              “Acuerdo y apoyo técnico”) y el seguimiento aparece aquí ese día, para todo el equipo.
             </p>
+            <ol className="mx-auto mt-4 grid max-w-[560px] gap-2 text-left text-[13px] text-ink sm:grid-cols-3">
+              {["Abre la ficha del contrato", "Registra el acuerdo y su fecha", "Vuelve aquí el día del seguimiento"].map((paso, i) => (
+                <li key={paso} className="flex items-start gap-2 rounded-[10px] border border-line bg-surface px-3 py-2">
+                  <span className="tabular grid size-5 shrink-0 place-items-center rounded-full bg-brand-navy text-[11px] font-semibold text-white">
+                    {i + 1}
+                  </span>
+                  {paso}
+                </li>
+              ))}
+            </ol>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              {topContract && canOpen(topContract) && (
+                <button
+                  type="button"
+                  onClick={() => onOpenContract(topContract)}
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-[8px] bg-brand-blue px-4 text-[14px] font-semibold text-white hover:bg-blue-hover"
+                >
+                  Registrar acuerdo en {topContract}
+                </button>
+              )}
+              {dias < 90 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoading(true);
+                    setDias(90);
+                  }}
+                  className="inline-flex min-h-[40px] items-center rounded-[8px] border border-line bg-white px-4 text-[14px] font-semibold text-ink hover:bg-surface"
+                >
+                  Ver próximos 90 días
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           groups

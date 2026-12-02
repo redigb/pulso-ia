@@ -265,8 +265,32 @@ const runQuery = (runId?: number) => (runId === undefined ? "" : `?run_id=${enco
  * GET /alertas (la misma priorización del servidor), así el panel nunca recalcula el riesgo con
  * la fórmula de la demo.
  */
+/**
+ * El alias camelCase del servidor convierte `gps_coverage_7d` en `gpsCoverage7D` (D mayúscula).
+ * Sin esto la ficha no veía la cobertura del modelo: mostraba la de la última semana (otro número
+ * que la etiqueta "GPS N% cobertura") y la columna Δ actividad quedaba vacía.
+ */
+function normalizarModelo(c: ContractAlert): ContractAlert {
+  if (!c.model) return c;
+  const m = c.model as ContractAlert["model"] & { gpsCoverage7D?: number; distanceRatio7D28D?: number };
+  return {
+    ...c,
+    model: {
+      ...m,
+      gpsCoverage7d: m.gpsCoverage7d ?? m.gpsCoverage7D ?? undefined,
+      distanceRatio7d28d: m.distanceRatio7d28d ?? m.distanceRatio7D28D ?? undefined,
+    },
+  };
+}
+
 export async function getContractAlerts(runId?: number): Promise<ContractAlert[]> {
-  const list = await request<ContractAlert[]>(`/web/contract-alerts${runQuery(runId)}`);
+  let list = (await request<ContractAlert[]>(`/web/contract-alerts${runQuery(runId)}`)).map(normalizarModelo);
+  // Si todos los contratos traen la misma razón km 7d/28d (p. ej. 1.0 de relleno), no es una medición:
+  // se trata como "sin dato" para no mostrar "0 %" de cambio en toda la cartera.
+  const razones = new Set(list.map((c) => c.model?.distanceRatio7d28d).filter((r) => r != null));
+  if (list.length > 1 && razones.size === 1) {
+    list = list.map((c) => (c.model ? { ...c, model: { ...c.model, distanceRatio7d28d: undefined } } : c));
+  }
   if (list.length === 0 || list.every((c) => c.model)) return list;
 
   const byCode = new Map<string, AlertaServidor>();

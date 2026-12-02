@@ -74,7 +74,7 @@ type SignalMode = "drop" | "fault";
 const SIGNAL: Record<SignalMode, { readings: string[]; verdict: string; tone: string }> = {
   drop: {
     readings: ["Movilidad -38%", "Tracker OK", "Batería 84%"],
-    verdict: "Alerta preventiva válida",
+    verdict: "Caída real · evidencia para el analista",
     tone: "text-[#FFD000]",
   },
   fault: {
@@ -143,61 +143,60 @@ function TelemetryViz() {
 
 /* ───────────── Card 2 · Reglas Lego en vivo ───────────── */
 
-type Weights = "gps" | "pay";
-const SCORE: Record<Weights, number> = { gps: 0.72, pay: 0.64 };
-const PORTFOLIO = 1000;
-
-/** Distribución ilustrativa de scores de la cartera: contratos con score ≥ umbral (0.60 → 200 = Top 20%). */
-const ABOVE: Record<string, number> = {
-  "0.45": 410, "0.50": 330, "0.55": 260, "0.60": 200, "0.65": 150, "0.70": 110, "0.75": 75, "0.80": 45, "0.85": 25,
-};
-const prioritized = (t: number) => ABOVE[t.toFixed(2)] ?? 200;
+/** Cifras del corte real (S44 · 1 Nov 2026): el panel prioriza el Top % de 492 contratos. */
+const PORTFOLIO = 492;
+/** Contrato de ejemplo: puntaje del modelo en la escala del panel (0–100 pts). */
+const EXAMPLE_PTS = 72;
+/** Puntaje del último contrato que entra a la cola según la capacidad (distribución ilustrativa). */
+const CUT_PTS: Record<number, number> = { 10: 86, 15: 78, 20: 70, 25: 63, 30: 57, 35: 52, 40: 47 };
+const queueSize = (capacity: number) => Math.ceil((PORTFOLIO * capacity) / 100);
+const cutFor = (capacity: number) => CUT_PTS[capacity] ?? 70;
 
 /** Estado compartido entre Reglas Lego (lo edita) y el Agente Explicador (lo lee). */
 type Rules = {
-  threshold: number;
-  setThreshold: (v: number) => void;
-  weights: Weights;
-  setWeights: (v: Weights) => void;
+  capacity: number;
+  setCapacity: (v: number) => void;
 };
 
-function LegoViz({ threshold, setThreshold, weights, setWeights }: Rules) {
-  const score = SCORE[weights];
-  const high = score >= threshold;
-  const count = prioritized(threshold);
-  const share = Math.round((count / PORTFOLIO) * 100);
+function LegoViz({ capacity, setCapacity }: Rules) {
+  const cut = cutFor(capacity);
+  const inQueue = EXAMPLE_PTS >= cut;
+  const count = queueSize(capacity);
   return (
     <div className="flex h-full min-h-[210px] flex-col justify-between lg:min-h-[300px] gap-4 rounded-2xl bg-[#101F50] p-5 text-white">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-slate-300">Score calculado</p>
-          <p className="font-data mt-0.5 text-3xl font-bold text-white tabular-nums">{score.toFixed(2)}</p>
+          <p className="text-xs font-medium text-slate-300">Puntaje del modelo</p>
+          <p className="font-data mt-0.5 text-3xl font-bold text-white tabular-nums">
+            {EXAMPLE_PTS}
+            <span className="text-base font-medium text-slate-400"> / 100</span>
+          </p>
         </div>
         <span
           aria-live="polite"
-          className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-200 sm:text-sm ${PX_EASE} ${high ? "bg-[#FFD000] text-[#101F50]" : "bg-[#00DCEB] text-[#101F50]"}`}
+          className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors duration-200 sm:text-sm ${PX_EASE} ${inQueue ? "bg-[#FFD000] text-[#101F50]" : "bg-[#00DCEB] text-[#101F50]"}`}
         >
-          {high ? "Riesgo Alto" : "Riesgo Medio"}
+          {inQueue ? "Entra a la cola" : "Fuera del foco"}
         </span>
       </div>
 
-      {/* Impacto del umbral en la cartera: se recalcula en cada paso del slider. */}
+      {/* Impacto de la capacidad en la cartera: se recalcula en cada paso del slider. */}
       <p className="flex items-baseline justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-sm text-slate-300" aria-live="polite">
-        <span>Contratos priorizados</span>
-        <span className="font-data font-bold text-white tabular-nums">
-          {count.toLocaleString("es-PE")}
-          <span className="font-medium text-slate-400"> / {PORTFOLIO.toLocaleString("es-PE")}</span>
-          <span className="ml-2 rounded-md bg-[#00DCEB]/15 px-1.5 py-0.5 text-xs text-[#00DCEB]">Top {share}%</span>
+        <span>Priorizados</span>
+        <span className="font-data font-bold whitespace-nowrap text-white tabular-nums">
+          {count}
+          <span className="font-medium text-slate-400"> / {PORTFOLIO}</span>
+          <span className="ml-2 rounded-md bg-[#00DCEB]/15 px-1.5 py-0.5 text-xs text-[#00DCEB]">Top {capacity}%</span>
         </span>
       </p>
 
-      {/* Bloques modulares 0.0 → 1.0: cada bloque es una décima de score; los que superan el umbral se vuelven amarillos. */}
+      {/* Bloques 0 → 100 pts: cada bloque son 10 pts; los que superan el corte de la cola se vuelven amarillos. */}
       <div>
         <div className="tx-grow relative pt-1.5">
           <div className="grid grid-cols-10 gap-1">
             {Array.from({ length: 10 }, (_, i) => {
-              const filled = (i + 1) / 10 <= score + 1e-6;
-              const over = i / 10 >= threshold - 1e-6;
+              const filled = (i + 1) * 10 <= EXAMPLE_PTS + 1e-6;
+              const over = i * 10 >= cut - 1e-6;
               const tone = !filled ? "bg-white/10" : over ? "bg-[#FFD000]" : i < 4 ? "bg-[#0069D9]" : "bg-[#00DCEB]";
               return (
                 <span key={i} className={`relative h-5 rounded-[4px] transition-colors duration-200 ${PX_EASE} ${tone}`}>
@@ -206,47 +205,41 @@ function LegoViz({ threshold, setThreshold, weights, setWeights }: Rules) {
               );
             })}
           </div>
-          {/* Umbral: línea amarilla que se desplaza con transform y nunca sale de la fila. */}
+          {/* Corte de la cola: línea amarilla que se desplaza con transform y nunca sale de la fila. */}
           <div className="pointer-events-none absolute inset-x-0 -top-1 -bottom-1.5 overflow-hidden" aria-hidden="true">
-            <div className="tx-threshold relative h-full w-full" style={{ transform: `translateX(${threshold * 100}%)` }}>
+            <div className="tx-threshold relative h-full w-full" style={{ transform: `translateX(${cut}%)` }}>
               <span className="absolute inset-y-0 left-0 w-[3px] -translate-x-1/2 rounded-full bg-[#FFD000] shadow-[0_0_0_2px_#101F50]" />
             </div>
           </div>
         </div>
         <div className="font-data mt-1.5 flex justify-between text-xs text-slate-300 tabular-nums">
-          <span>0.00</span>
-          <span>1.00</span>
+          <span>0 pts</span>
+          <span>Corte · {cut} pts</span>
+          <span>100 pts</span>
         </div>
       </div>
 
       <div>
-        <label htmlFor="tx-umbral" className="flex items-center justify-between text-sm font-medium text-slate-200">
-          Umbral
-          <span className="font-data font-bold text-white tabular-nums">{threshold.toFixed(2)}</span>
+        <label htmlFor="tx-capacidad" className="flex items-center justify-between text-sm font-medium text-slate-200">
+          Capacidad de gestión
+          <span className="font-data font-bold text-white tabular-nums">Top {capacity}%</span>
         </label>
         <input
-          id="tx-umbral"
+          id="tx-capacidad"
           type="range"
-          aria-label="Ajustar umbral de riesgo"
-          min={0.45}
-          max={0.85}
-          step={0.05}
-          value={threshold}
-          onChange={(e) => setThreshold(Number(e.target.value))}
+          aria-label="Ajustar capacidad de gestión (Top %)"
+          min={10}
+          max={40}
+          step={5}
+          value={capacity}
+          onChange={(e) => setCapacity(Number(e.target.value))}
           className="tx-range mt-1 w-full"
         />
       </div>
 
-      <Segmented
-        dense
-        label="Peso de las señales"
-        value={weights}
-        onChange={setWeights}
-        options={[
-          { value: "gps", label: "GPS 60% / Pagos 40%" },
-          { value: "pay", label: "GPS 40% / Pagos 60%" },
-        ]}
-      />
+      <p className="text-xs leading-relaxed text-slate-300">
+        El puntaje sale del historial de pagos. El GPS no lo cambia: se muestra como evidencia.
+      </p>
     </div>
   );
 }
@@ -254,37 +247,31 @@ function LegoViz({ threshold, setThreshold, weights, setWeights }: Rules) {
 /* ───────────── Card 3 · Agente explicador ───────────── */
 
 /** Borrador del agente según la regla vigente: el tono baja de intensidad cuanto más amplio es el foco. */
-function draftFor(threshold: number, score: number) {
-  if (score < threshold)
+function draftFor(capacity: number) {
+  const cut = cutFor(capacity);
+  if (EXAMPLE_PTS < cut)
     return {
       head: "Sin mensaje · Monitoreo pasivo",
-      text: `Score ${score.toFixed(2)} por debajo del umbral ${threshold.toFixed(2)}. El agente no redacta contacto; el caso sigue en observación semanal.`,
+      text: `${EXAMPLE_PTS} pts, por debajo del corte de la cola (${cut} pts). El agente no redacta contacto; el caso sigue en observación semanal.`,
       quiet: true,
     };
-  if (threshold <= 0.55)
+  if (capacity >= 30)
     return {
       head: "WhatsApp recordatorio · Listo para revisión",
-      text: "“Hola Carlos, te recordamos que tu cuota vence en 14 días. Si necesitas apoyo, escríbenos.”",
-      quiet: false,
-    };
-  if (threshold >= 0.7)
-    return {
-      head: "Llamada prioritaria · Listo para revisión",
-      text: "“Hola Carlos, vimos una caída fuerte en tu ruta. Un asesor te llamará hoy para reprogramar tu cuota.”",
+      text: "“Hola, te escribimos del equipo de cobranzas por tu contrato. Tu cuota vence en los próximos 14 días; si necesitas apoyo, escríbenos.”",
       quiet: false,
     };
   return {
     head: "WhatsApp preventivo · Listo para revisión",
-    text: "“Hola Carlos, notamos menor ruta esta semana. Podemos revisar tu fecha de cuota…”",
+    text: "“Hola, te escribimos del equipo de cobranzas por tu contrato. ¿Podemos acordar una fecha de pago que te acomode?”",
     quiet: false,
   };
 }
 
-function AgentViz({ threshold, weights }: Rules) {
+function AgentViz({ capacity }: Rules) {
   const [approved, setApproved] = useState(false);
-  const score = SCORE[weights];
-  const draft = draftFor(threshold, score);
-  const count = prioritized(threshold);
+  const draft = draftFor(capacity);
+  const count = queueSize(capacity);
   // La aprobación pertenece al borrador: si la regla cambia el mensaje, vuelve a quedar pendiente.
   const [draftHead, setDraftHead] = useState(draft.head);
   if (draftHead !== draft.head) {
@@ -294,7 +281,7 @@ function AgentViz({ threshold, weights }: Rules) {
   return (
     <div className="flex h-full min-h-[210px] flex-col justify-between lg:min-h-[300px] gap-3 rounded-2xl bg-[#101F50] p-5 text-white">
       <ul className="space-y-1.5 text-sm font-medium text-slate-200">
-        {["Movilidad -38% vs. promedio 14d", `Score ${score.toFixed(2)} · Umbral ${threshold.toFixed(2)} · Cola ${count}`].map((e, i) => (
+        {["Demora en empezar a pagar · días de atraso", `${EXAMPLE_PTS} pts · Top ${capacity}% · Cola ${count} de ${PORTFOLIO}`].map((e, i) => (
           <li key={e} className="tx-check flex items-start gap-2" style={{ "--tx-i": i } as CSSProperties}>
             <Check className="mt-0.5 size-4 shrink-0 text-[#00DCEB]" strokeWidth={2.5} aria-hidden="true" />
             <span className="tabular-nums">{e}</span>
@@ -405,10 +392,10 @@ function IconAudit() {
 }
 
 const FLOW: { step: string; title: string; body: string; Icon: ComponentType }[] = [
-  { step: "01 · Entrada", title: "Pagos + GPS", body: "Historial de cuotas y telemetría del vehículo", Icon: IconTelemetry },
+  { step: "01 · Entrada", title: "Pagos + GPS", body: "El historial de cuotas da el puntaje; el GPS aporta evidencia", Icon: IconTelemetry },
   {
     step: "02 · Decisión",
-    title: "Score de riesgo + Reglas Lego",
+    title: "Puntaje de riesgo + Reglas Lego",
     body: "Probabilidad de atraso por contrato (E1) y por cuota (E2)",
     Icon: IconRules,
   },
@@ -490,7 +477,7 @@ const CARDS: { tag: string; title: string; body: string; viz: ComponentType<Rule
   {
     tag: "02 · Reglas Lego en vivo",
     title: "Reglas Lego en Vivo",
-    body: "El área de riesgo ajusta umbrales y pesos por campaña en segundos, sin esperar semanas de desarrollo ni reentrenar modelos.",
+    body: "El área de riesgo ajusta la capacidad de la cola y las reglas por campaña en segundos, sin esperar semanas de desarrollo ni reentrenar modelos.",
     viz: LegoViz,
     cta: "Probar Reglas Lego en el panel",
     primary: true,
@@ -506,9 +493,8 @@ const CARDS: { tag: string; title: string; body: string; viz: ComponentType<Rule
 ];
 
 export function TechnologySection() {
-  const [threshold, setThreshold] = useState(0.6);
-  const [weights, setWeights] = useState<Weights>("gps");
-  const rules: Rules = { threshold, setThreshold, weights, setWeights };
+  const [capacity, setCapacity] = useState(20);
+  const rules: Rules = { capacity, setCapacity };
   return (
     <section id="tecnologia" aria-labelledby="tecnologia-title" className="mx-auto max-w-7xl scroll-mt-36 md:scroll-mt-28">
       {/* Anclas heredadas del navbar flotante y de la portada */}
@@ -527,7 +513,7 @@ export function TechnologySection() {
             Tecnología transparente, adaptable y auditada.
           </h2>
           <p style={revealDelay(2)} className="sr mt-5 max-w-xl text-base leading-relaxed text-pretty text-[#52647A] sm:text-lg">
-            Cada alerta explica qué ocurrió en la ruta, qué regla la activó y espera la firma del analista. Sin cajas negras
+            Cada alerta explica qué la sube en el historial de pagos, qué muestra el GPS y espera la firma del analista. Sin cajas negras
             ni falsas alarmas por fallas del GPS.
           </p>
           <ul className="mt-7 flex flex-wrap gap-3">

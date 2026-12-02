@@ -47,7 +47,7 @@ const MODULES: { n: string; title: string; body: string; icon: Icon; accent: "cy
   {
     n: "03",
     title: "Reglas Lego",
-    body: "Ajuste dinámico de umbrales y pesos operativos.",
+    body: "Capacidad de la cola y reglas de actividad y señal, en vivo.",
     icon: Blocks,
     accent: "cyan",
     offset: "lg:mt-10",

@@ -12,6 +12,8 @@ export type DashboardView = "resumen" | "risk" | "cuotas" | "zones" | "investiga
 type NavItem = {
   id: DashboardView;
   label: string;
+  /** Texto del menú lateral cuando el título completo no cabe junto al contador. */
+  nav?: string;
   short: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   /** Solo se muestra con sesión en vivo y si el rol tiene este permiso. */
@@ -20,7 +22,7 @@ type NavItem = {
 
 export const PORTFOLIO_NAV: NavItem[] = [
   { id: "resumen", label: "Resumen", short: "Resumen", icon: LayoutDashboard },
-  { id: "risk", label: "Contratos en riesgo", short: "Contratos", icon: Radar },
+  { id: "risk", label: "Contratos en riesgo", nav: "En riesgo", short: "Contratos", icon: Radar },
   { id: "cuotas", label: "Cuotas por vencer", short: "Cuotas", icon: CalendarClock },
   { id: "zones", label: "Mapa por zonas", short: "Zonas", icon: MapIcon },
   { id: "investigator", label: "Ficha del contrato", short: "Ficha", icon: ScanSearch },
@@ -106,7 +108,10 @@ function NavButton({
       )}
     >
       <Icon className={cn("size-[18px] shrink-0", active ? "text-brand-cyan" : "text-navy-ink")} aria-hidden="true" />
-      <span className="flex-1 truncate">{item.label}</span>
+      <span className="flex-1 truncate" title={item.nav ? item.label : undefined}>
+        {item.nav ?? item.label}
+        {item.nav && <span className="sr-only"> ({item.label})</span>}
+      </span>
       {badge !== undefined && badge > 0 && (
         <span className="tabular rounded-full bg-brand-yellow px-2 py-0.5 text-[12px] font-bold text-brand-navy">
           {badge}

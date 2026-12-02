@@ -7,11 +7,11 @@ import { useInView } from "./useInView";
 /**
  * Movilidad del vehículo (ejemplo ilustrativo): Origen → trayectoria → Última señal → ventana preventiva de 14 días.
  * `mode` sincroniza la gráfica con el módulo activo de la Solución:
- *   0 Predice  → resalta el salto de score 0.72 en la última señal.
+ *   0 Predice  → resalta la última señal: la caída de ruta es evidencia, no entra al puntaje.
  *   1 Investiga → resalta el tramo de brecha de lectura verificada.
- *   2 Adapta   → dibuja la línea de umbral 0.60 sobre la trayectoria.
+ *   2 Adapta   → dibuja el corte del Top 20 % que fija la política (Reglas Lego).
  * `scenario` alterna el caso que ve el jurado:
- *   "drop"  Caso A → caída real de movilidad: la curva sube hasta el salto de score.
+ *   "drop"  Caso A → caída real de movilidad con GPS sano: evidencia que respalda la alerta.
  *   "fault" Caso B → corte de señal GPS: la curva se interrumpe y el tramo sin lectura NO suma riesgo.
  * Los hitos son botones HTML reales sobre el SVG (teclado y tacto reciben el mismo tooltip que el mouse).
  */
@@ -41,7 +41,7 @@ const POINTS = {
   fault: [
     { x: 56, y: 290, label: "Origen", time: "Hace 24 h (06:40)", note: "Cobertura: 90% · Lectura continua" },
     { x: 350, y: 200, label: "Último ping", time: "Hace 6 h (22:10)", note: "Voltaje del tracker bajo · Lectura válida" },
-    { x: FAULT_LAST.x, y: FAULT_LAST.y, label: "Sin señal", time: "6 h sin lectura", note: "Score congelado en 0.41 · No penaliza" },
+    { x: FAULT_LAST.x, y: FAULT_LAST.y, label: "Sin señal", time: "6 h sin lectura", note: "El puntaje no cambia · No penaliza" },
   ],
 } as const;
 
@@ -112,7 +112,7 @@ export function MobilityChart({ mode = 0, scenario = "drop" }: { mode?: 0 | 1 | 
             <path className="mc-mode" data-on={!fault} d="M520 96 C 580 88, 630 78, 690 70" fill="none" stroke="#101F50" strokeOpacity="0.55" strokeWidth="2" strokeDasharray="2 7" strokeLinecap="round" />
           </g>
 
-          {/* 03 Adapta: umbral configurable 0.60 */}
+          {/* 03 Adapta: corte del Top 20 % configurable */}
           <g className="mc-mode" data-on={mode === 2}>
             <line x1="24" x2={W - 16} y1={THRESHOLD_Y} y2={THRESHOLD_Y} stroke="#0069D9" strokeWidth="2" strokeDasharray="8 6" />
           </g>
@@ -123,7 +123,7 @@ export function MobilityChart({ mode = 0, scenario = "drop" }: { mode?: 0 | 1 | 
             <path d={`M520 96 L ${WIN_X} 88`} fill="none" stroke="#0069D9" strokeWidth="3" strokeDasharray="3 6" strokeLinecap="round" />
           </g>
 
-{/* Caso A · caída real: la curva llega a la última señal con salto de score */}
+{/* Caso A · caída real: la curva llega a la última señal (evidencia para el analista) */}
           <g className="mc-mode" data-on={!fault}>
             <path className="mc-line" pathLength={1} d={PATH} fill="none" stroke="#00DCEB" strokeWidth="3.5" strokeLinecap="round" />
             <circle className="mc-node mc-node--mid" cx="350" cy="200" r="6" fill="#FFFFFF" stroke="#0069D9" strokeWidth="2.5" />
@@ -132,7 +132,7 @@ export function MobilityChart({ mode = 0, scenario = "drop" }: { mode?: 0 | 1 | 
               <circle cx="520" cy="96" r="17" fill="#FFD000" fillOpacity="0.28" />
               <circle cx="520" cy="96" r="8" fill="#FFD000" stroke="#101F50" strokeWidth="2" />
             </g>
-            {/* 01 Predice: anillo sobre el salto de score */}
+            {/* 01 Predice: anillo sobre la última señal */}
             <circle className="mc-focus" data-on={mode === 0} cx="520" cy="96" r="22" fill="none" stroke="#0069D9" strokeWidth="2.5" />
           </g>
 
@@ -164,7 +164,7 @@ export function MobilityChart({ mode = 0, scenario = "drop" }: { mode?: 0 | 1 | 
           data-on={mode === 2}
           style={{ left: `calc(${pct(24, W)} + 4px)`, top: pctY(THRESHOLD_Y) }}
         >
-          Umbral 0.60
+          Corte Top 20 %
         </span>
         <span
           aria-hidden="true"
@@ -172,7 +172,7 @@ export function MobilityChart({ mode = 0, scenario = "drop" }: { mode?: 0 | 1 | 
           data-on={!fault && mode === 0}
           style={{ left: pct(520, W), top: pctY(96) }}
         >
-          Score 0.41 → <span className="text-[#FFD000]">0.72</span>
+          Ruta <span className="text-[#FFD000]">−38%</span> · evidencia
         </span>
         <span
           aria-hidden="true"

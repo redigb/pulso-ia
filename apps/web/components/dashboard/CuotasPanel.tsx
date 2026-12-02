@@ -163,6 +163,14 @@ export function CuotasPanel({
 
   const maxDia = Math.max(1, ...data.por_dia.map((d) => d.cuotas));
   const enMora = data.total - data.al_dia;
+  const semana = data.por_dia
+    .filter((d) => {
+      const o = diasDesdeCorte(data.fecha_corte, d.fecha);
+      return o >= 1 && o <= 7;
+    })
+    .reduce((a, d) => ({ cuotas: a.cuotas + d.cuotas, priorizadas: a.priorizadas + d.priorizadas }), { cuotas: 0, priorizadas: 0 });
+  // Día pico de la ventana de 14 días: dónde concentrar llamadas.
+  const pico = data.por_dia.reduce<(typeof data.por_dia)[number] | null>((m, d) => (!m || d.cuotas > m.cuotas ? d : m), null);
 
   return (
     <div className="flex flex-col gap-4">
@@ -170,23 +178,20 @@ export function CuotasPanel({
       <section aria-label="Resumen de cuotas" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Cuotas evaluadas" value={formatInt(data.total)} hint={`Corte al ${dia(data.fecha_corte, { day: "numeric", month: "long" })}`} />
         <Kpi label="Top 20 % a priorizar" value={formatInt(data.priorizadas)} hint="Recall@20 %, métrica oficial" accent />
-        <Kpi label="Clientes al día" value={formatInt(data.al_dia)} hint="Cuotas donde aún se puede prevenir" />
+        <Kpi
+          label="Vencen en 7 días"
+          value={formatInt(semana.cuotas)}
+          hint={`${formatInt(semana.priorizadas)} en el top 20 % · primera semana tras el corte`}
+        />
         {enMora > 0 ? (
           <Kpi label="Ya en mora" value={formatInt(enMora)} hint="Su contrato ya está en gestión" />
-        ) : (
+        ) : pico ? (
           <Kpi
-            label="Vencen en 7 días"
-            value={formatInt(
-              data.por_dia
-                .filter((d) => {
-                  const o = diasDesdeCorte(data.fecha_corte, d.fecha);
-                  return o >= 1 && o <= 7;
-                })
-                .reduce((a, d) => a + d.cuotas, 0),
-            )}
-            hint="Primera semana después del corte"
+            label="Día con más vencimientos"
+            value={dia(pico.fecha, { weekday: "short", day: "numeric", month: "short" })}
+            hint={`${formatInt(pico.cuotas)} cuotas · ${formatInt(pico.priorizadas)} en el top 20 %`}
           />
-        )}
+        ) : null}
       </section>
 
       {/* Calendario de vencimientos */}

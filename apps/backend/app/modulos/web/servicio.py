@@ -56,7 +56,10 @@ def _armar(conn: Connection, corrida: dict, filas: list[dict]) -> list[dict]:
     fc = repo.fecha_corte(conn, corrida["cutoff_at"])
     codigos = [f["client_code"] for f in filas]
     fichas = repo.fichas(conn, codigos)
-    semanas = repo.actividad_semanal(conn, [f["vehicle_code"] for f in filas], fc)
+    # Semanas de GPS hasta el último día descargado (8 nov con el token nuevo); el resto usa el corte.
+    fin_gps = alertas.repo.fin_gps(conn, corrida["cutoff_at"])
+    fc_gps = max(fc, repo.fecha_corte(conn, fin_gps))
+    semanas = repo.actividad_semanal(conn, [f["vehicle_code"] for f in filas], fc_gps)
     atrasos = repo.dias_de_atraso(conn, codigos, fc)
     borradores = repo.borradores_whatsapp(conn, [f["prediction_id"] for f in filas])
     acuerdos = repo.acuerdos_vigentes(conn, codigos)

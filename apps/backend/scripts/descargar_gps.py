@@ -116,9 +116,16 @@ async def pedir(cliente: httpx.AsyncClient, limite: LimitePorMinuto, code: str, 
                 limite.pausar(espera)
                 error = f"429, esperando {espera:.0f}s"
                 continue
-            if r.status_code < 500:
+            if r.status_code == 200:
+                try:  # el servidor a veces corta la respuesta: se valida ANTES de guardarla
+                    json.loads(r.content)
+                    return r, ""
+                except ValueError:
+                    error = "respuesta cortada (JSON incompleto)"
+            elif r.status_code < 500:
                 return r, ""
-            error = f"HTTP {r.status_code}"
+            else:
+                error = f"HTTP {r.status_code}"
         await asyncio.sleep(min(60, 2**intento) + random.random())
     return None, error
 

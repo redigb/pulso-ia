@@ -128,7 +128,7 @@ def explicacion_local(e: dict) -> str:
     atrasadas = [c for c in e["ultimas_cuotas"] if "atraso" in c["estado"] or c["estado"] in ("sin pago", "pago parcial, sin completar")]
     if e["ultimas_cuotas"]:
         lineas.append(f"- De las últimas {len(e['ultimas_cuotas'])} cuotas vencidas, {len(atrasadas)} con atraso o sin completar.")
-    g = e["gps_28_dias_antes_del_corte"]
+    g = e["gps_ultimos_28_dias"]
     lineas.append(f"- GPS: {g['estado_senal']} (contexto, no entra al puntaje).")
     if r["reglas_del_panel_aplicadas"]:
         lineas.append("- Reglas del panel aplicadas: " + ", ".join(r["reglas_del_panel_aplicadas"]) + ".")

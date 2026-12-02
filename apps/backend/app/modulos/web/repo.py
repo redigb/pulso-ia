@@ -7,7 +7,7 @@ from datetime import date, datetime
 
 from psycopg import Connection
 
-SEMANAS = 6  # S43–S48 en el panel: 6 semanas que terminan en la fecha de corte
+SEMANAS = 6  # 6 semanas que terminan en el último día con GPS (corte, o hasta corte + 7 días)
 
 
 def fecha_corte(conn: Connection, cutoff_at: datetime) -> date:

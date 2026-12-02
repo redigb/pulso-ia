@@ -143,8 +143,27 @@ def cuotas_recientes(conn: Connection, client_code: str, limite: int = 12) -> li
 
 # --- GPS sin ubicación (indicadores para la ficha) ----------------------------------------
 
+DIAS_GPS_TRAS_CORTE = 7  # aviso del 30/11: la API llega al 8 nov (corte 1 nov + 7)
+
+
+def fin_gps(conn: Connection, cutoff_at):
+    """Límite EXCLUSIVO de las vistas de GPS del panel. En el corte más reciente: el día siguiente
+    al último con GPS, sin pasar de corte + 7 días. En cortes históricos (o sin GPS posterior):
+    el propio corte. El GPS es contexto para el analista: el puntaje solo usa datos hasta el corte."""
+    return conn.execute(
+        f"""SELECT CASE WHEN %(c)s::timestamptz < (SELECT max(cutoff_at) FROM risk.model_runs WHERE {_CORRIDA_OK})
+                        THEN %(c)s::timestamptz
+                        ELSE GREATEST(%(c)s::timestamptz,
+                               LEAST(%(c)s::timestamptz + make_interval(days => %(n)s),
+                                     ((SELECT max(observation_date) FROM risk.gps_daily) + 1)::timestamp
+                                       AT TIME ZONE 'America/Lima'))
+                   END AS fin""",
+        {"c": cutoff_at, "n": DIAS_GPS_TRAS_CORTE},
+    ).fetchone()["fin"]
+
+
 def indicadores_gps(conn: Connection, vehicle_code: str, cutoff_at) -> dict:
-    """Resumen de los 28 días antes del corte, con los últimos 7 contra los 21 anteriores."""
+    """Resumen de los 28 días antes de `cutoff_at` (usar fin_gps), con los últimos 7 contra los 21 anteriores."""
     return conn.execute(
         """WITH ventana AS (
                SELECT d.*, d.observation_date >= (%(corte)s AT TIME ZONE 'America/Lima')::date - 7 AS ultima_semana
@@ -174,7 +193,7 @@ def indicadores_gps(conn: Connection, vehicle_code: str, cutoff_at) -> dict:
 
 
 def serie_gps(conn: Connection, vehicle_code: str, cutoff_at) -> list[dict]:
-    """Km y cobertura por día (28 días antes del corte), para un gráfico pequeño en la ficha."""
+    """Km y cobertura por día (28 días antes de `cutoff_at`, usar fin_gps), para un gráfico en la ficha."""
     return conn.execute(
         """SELECT observation_date AS fecha, round(distance_km::numeric, 1) AS km,
                   round(estimated_coverage_ratio::numeric, 3) AS cobertura

@@ -323,6 +323,30 @@ export async function getContractAlerts(runId?: number): Promise<ContractAlert[]
 
 export const getZonas = (runId?: number) => request<MapaZonas>(`/alertas/zonas${runQuery(runId)}`);
 
+// --- Asistente que explica la predicción (POST /asistente/contratos/{codigo}) ------------------
+
+export interface TurnoAsistente {
+  rol: "analista" | "asistente";
+  texto: string;
+}
+
+export interface RespuestaAsistente {
+  respuesta: string;
+  /** gemini = LLM externo; local = explicación armada en el servidor (sin clave o si Gemini falla). */
+  fuente: "gemini" | "local";
+  pregunta_enviada: string;
+  /** Exactamente lo que salió hacia el LLM: cifras del modelo, sin código, placa ni zona. */
+  datos_enviados: Record<string, unknown>;
+}
+
+export const getEstadoAsistente = () => request<{ ia_externa: boolean }>("/asistente/estado");
+
+export const preguntarAsistente = (clientCode: string, pregunta: string | null, historial: TurnoAsistente[]) =>
+  post<RespuestaAsistente>(`/asistente/contratos/${encodeURIComponent(clientCode)}`, {
+    pregunta: pregunta?.slice(0, 400) || null,
+    historial: historial.slice(-6).map((t) => ({ ...t, texto: t.texto.slice(0, 2000) })),
+  });
+
 // --- Entregable 2: riesgo por cuota (GET /alertas/cuotas) ---------------------------------------
 
 export type EstadoPago = "pagada_a_tiempo" | "pagada_con_atraso" | "pago_parcial" | "sin_pago" | "sin_dato";

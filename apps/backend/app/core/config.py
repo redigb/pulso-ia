@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     invitacion_horas: int = Field(default=48, ge=1, le=168)
     # Swagger (/docs, /redoc, /openapi.json). En producción: false, así no se publica el mapa de la API.
     docs_habilitados: bool = True
+    # Asistente que explica predicciones. Sin clave responde con la explicación local (sin LLM).
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_model_respaldo: str | None = "gemini-2.5-flash"  # si el principal está saturado
 
     @model_validator(mode="after")
     def _cookie_coherente(self) -> "Settings":

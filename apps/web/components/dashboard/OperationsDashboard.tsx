@@ -20,6 +20,7 @@ import { ConnectGate } from "./ConnectGate";
 import { ContractRecord } from "./ContractRecord";
 import { DataUnavailable } from "./DataUnavailable";
 import { AgentExplainer, ContractProfile, ManagerActions, MobilityFootprint } from "./ContractDetail";
+import { AsistenteIA } from "./AsistenteIA";
 import { InvestigatorPanel } from "./InvestigatorPanel";
 import { KpiRow, type Period } from "./KpiRow";
 import { LegoRulesPanel } from "./LegoRulesPanel";
@@ -331,6 +332,11 @@ export function OperationsDashboard() {
                   onApprove={onApprove}
                 />
               </div>
+              {!data.demo && (
+                <div className="mt-4">
+                  <AsistenteIA key={`${selected.contract.contractId}-asistente`} clientCode={selected.contract.contractId} />
+                </div>
+              )}
             </TabsPrimitive.Content>
             <TabsPrimitive.Content value="movilidad" className="outline-none">
               <MobilityFootprint item={selected} />

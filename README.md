@@ -33,18 +33,38 @@ Un solo prototipo: **una lista de alertas semanal y una ficha por contrato**.
 
 Flujo completo, del modelo al usuario, en [`apps/backend/README.md`](apps/backend/README.md).
 
+## Entrega del reto (predicciones)
+
+Los dos archivos que pide Millennium están en [`predicciones/`](predicciones/):
+
+| Archivo | Entregable | Filas | Recall@20% (validación temporal) |
+|---|---|---|---|
+| `predicciones_contrato.csv` | 1 · riesgo por contrato al corte del 1 nov | 492 | **59,5 %** (2 cortes; techo teórico 67 %) |
+| `predicciones_cuota.csv` | 2 · riesgo por cuota (vencen 2–8 nov) | 702 | **68,3 %** (4 cortes, 65–72 %) |
+
+`probabilidad` = probabilidad de pagar con **7+ días de atraso o quedar impaga**. Al azar, el
+Recall@20% sería 20 %. Ambos usan **solo datos de pagos hasta el 1 nov** y se reproducen con
+`python -m modelo.entrenar` (ver [`ml/src/modelo/README.md`](ml/src/modelo/README.md)).
+
+Probamos logística, CatBoost, LightGBM, una red neuronal sobre la serie diaria de GPS y fusiones
+con GPS: todos convergen en ~67–70 % y comparten casi la misma lista priorizada. Elegimos la
+**regresión logística** porque empata en desempeño y cada alerta se explica variable por variable.
+El GPS se muestra en el panel como contexto (actividad, cobertura de señal, zona) y no entra al
+puntaje, porque con el historial disponible no mejora la predicción de forma estable.
+
 ## Estado (entrega: 2 dic 2026)
 
 | Parte | Estado |
 |-------|--------|
+| Predicciones de los Entregables 1 y 2 | ✅ En [`predicciones/`](predicciones/) |
+| Modelo de riesgo por contrato y por cuota | ✅ Validación temporal con embargo |
 | Base de datos (auth · risk · cobranza) | ✅ Hecha, con seed de demo |
-| API: alertas, reglas Lego, ficha, gestiones, mapa por zonas | ✅ Hecha y probada (47 comprobaciones) |
+| API: alertas, cuotas, reglas Lego, ficha, gestiones, mapa por zonas | ✅ Hecha y probada en CI |
 | Login y roles (admin, supervisor, analista) | ✅ Hecho |
-| Ingesta de datos reales (Excel + GPS de la API de Millennium) | 🔄 Contratos cargados; GPS de 4–31 oct descargándose |
-| Modelo de riesgo (L4) | 🔄 En curso (equipo de ML) |
-| Agente que explica cada alerta (L5) | ⏳ Por hacer (opcional) |
-| Web (lista, ficha, mapa, reglas) | ⏳ Por hacer |
-| Deploy (API en VPS + web en Vercel) | ⏳ Por hacer |
+| Ingesta de datos reales (Excel + GPS de la API de Millennium) | ✅ 492 contratos y GPS diario de 498 vehículos |
+| Web: resumen, contratos en riesgo, cuotas, mapa, Mobility DNA, Policy Lab, agenda | ✅ Hecha |
+| Asistente que explica cada predicción (Gemini, con explicación local de respaldo) | ✅ Al LLM solo van cifras del modelo: nunca código de cliente, placa, zona ni notas |
+| Deploy: API en VPS (Docker + Caddy, CI/CD) y web en Vercel | ✅ En línea |
 
 ## Estructura del monorepo
 
@@ -56,6 +76,7 @@ Flujo completo, del modelo al usuario, en [`apps/backend/README.md`](apps/backen
 │       ├── app/          → código de la API (core + módulos auth, alertas, gestiones, politicas)
 │       ├── db/           → migraciones, seeds de demo y docker-compose
 │       └── scripts/      → usuarios, descarga del GPS y carga de datos reales
+├── predicciones/         → Entrega del reto: los 2 CSV de predicciones
 ├── ml/                   → Datos, notebooks y modelo de riesgo (Python)
 │   ├── data/             → Data del reto (IGNORADA por git)
 │   ├── notebooks/        → Notebook reproducible
@@ -79,19 +100,20 @@ uvicorn app.main:app --reload                          # http://localhost:8000/d
 ```
 
 **Equipo de ML:** lo que el modelo debe escribir en la base está en
-[`apps/backend/db/README.md`](apps/backend/db/README.md) → *Contrato con el modelo*. El GPS
-disponible va del **1 sep al 31 oct 2026** (hora de Lima); el corte del reto es el **1 nov**.
+[`apps/backend/db/README.md`](apps/backend/db/README.md) → *Contrato con el modelo*. El corte del
+reto es el **1 nov 2026** (hora de Lima). La corrida del modelo se carga al panel con
+`python -m scripts.importar_corrida`.
 
 ## Stack
 
 | Capa      | Tecnología                                 | Estado      |
 |-----------|--------------------------------------------|-------------|
-| Diseño    | Figma                                      | Definido    |
-| Web       | Por definir · deploy en **Vercel**         | Por hacer   |
+| Diseño    | Figma                                      | Hecho       |
+| Web       | **Next.js 16 · React 19 · Tailwind 4 · MapLibre** · deploy en Vercel | Hecho |
 | Backend   | **Python 3.12 · FastAPI · psycopg 3**      | Hecho       |
-| Base de datos | **PostgreSQL 15** (Docker en local)    | Hecho       |
-| Infra backend | VPS con Docker + Caddy (HTTPS)         | Por hacer   |
-| ML        | Python · pandas · (modelo por definir)     | En curso    |
+| Base de datos | **PostgreSQL 15** (Docker)             | Hecho       |
+| Infra backend | VPS con Docker + Caddy (HTTPS) · CI/CD con GitHub Actions | Hecho |
+| ML        | Python · pandas · scikit-learn (regresión logística) | Hecho |
 
 ## ⚠️ Datos: lee esto antes de empezar
 
@@ -101,7 +123,8 @@ por seguridad: `ml/data/` está en el `.gitignore`.
 **Si te falta la data:** descárgala del **ZIP oficial del reto** y colócala en `ml/data/`
 (ver [`ml/data/README.md`](ml/data/README.md)).
 
-- No subas CSV/Excel con datos reales, ni capturas con datos de clientes.
+- No subas CSV/Excel con datos reales, ni capturas con datos de clientes. La única excepción son los
+  dos CSV de `predicciones/`, que Millennium pide incluir en el repositorio.
 - Limpia las salidas de los notebooks antes de hacer commit (pueden mostrar filas reales).
 - Secretos en `.env` (nunca se sube). Comparte un `.env.example` sin valores. El token de la API de
   GPS de Millennium es **confidencial**: solo va en `apps/backend/.env`.

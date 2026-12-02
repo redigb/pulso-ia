@@ -42,6 +42,9 @@ services:
       COOKIE_PATH: ${COOKIE_PATH:-/api/auth}
       CORS_ORIGINS: ${CORS_ORIGINS:?falta CORS_ORIGINS en .env}
       DOCS_HABILITADOS: ${DOCS_HABILITADOS:-false}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_MODEL_RESPALDO: ${GEMINI_MODEL_RESPALDO:-gemini-2.5-flash}
     depends_on:
       migrar: { condition: service_completed_successfully }
     networks: [interna]

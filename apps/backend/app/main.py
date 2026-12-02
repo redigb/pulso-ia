@@ -6,6 +6,7 @@
     politicas  → reglas Lego para ajustar la priorización (Y4)
     usuarios   → administración de cuentas por invitación (solo admin)
     publico    → cifras agregadas sin login para la landing (sin datos de clientes)
+    asistente  → explica la predicción de un contrato (Gemini o explicación local), sin datos que identifiquen
     web        → adaptador del panel: ContractAlert[] en camelCase, firma de mensajes, acuerdo y soporte
 """
 
@@ -21,6 +22,7 @@ from app.core.config import get_settings
 from app.core.db import Conn, abrir_pool, cerrar_pool
 from app.core.errores import ErrorDeNegocio
 from app.modulos.alertas.router import router as alertas_router
+from app.modulos.asistente.router import router as asistente_router
 from app.modulos.auth.router import router as auth_router
 from app.modulos.gestiones.router import router as gestiones_router
 from app.modulos.politicas.router import router as politicas_router
@@ -99,6 +101,7 @@ def _error_de_negocio(_: Request, exc: ErrorDeNegocio) -> JSONResponse:
 
 app.include_router(auth_router)
 app.include_router(alertas_router)
+app.include_router(asistente_router)
 app.include_router(gestiones_router)
 app.include_router(politicas_router)
 app.include_router(usuarios_router)

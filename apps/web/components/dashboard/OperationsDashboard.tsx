@@ -40,7 +40,7 @@ import { ZoneMap } from "./ZoneMap";
 
 const VIEW_INTRO: Record<DashboardView, string> = {
   resumen: "",
-  risk: "Ranking por contrato (E1): ¿qué contratos tendrán una cuota atrasada en los próximos 14 días? Incluye los que ya están en mora. Para actuar cuota por cuota antes del vencimiento, usa Cuotas por vencer (E2).",
+  risk: "Ranking por contrato (E1): ¿qué contratos tendrán una cuota atrasada en los próximos 14 días? Incluye los que ya están en mora, pero su fuerza es la prevención: el 39 % de los atrasos viene de clientes que nunca se habían atrasado. Para dejar el cupo solo a prevención, excluye «en mora» en Reglas de priorización. Para actuar cuota por cuota, usa Cuotas por vencer (E2).",
   cuotas:
     "E2: qué cuota va a fallar y cuándo, entre clientes que no están en mora. Es otra pregunta que el ranking por contrato (E1): un contrato puede no estar arriba en el ranking y tener una cuota en riesgo aquí.",
   zones: "Dónde opera la cartera de día: un círculo por zona de ~11 km con sus alertas priorizadas.",

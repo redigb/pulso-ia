@@ -94,12 +94,25 @@ export const HUELLAS_GPS = [
   { nombre: "Technical DNA", detalle: "Batería y desconexiones del equipo GPS." },
 ] as const;
 
-/** Lo que falta confirmar con el sponsor: se muestra tal cual, sin suponer la respuesta. */
-export const PENDIENTES_SPONSOR = [
-  "Redondeo oficial del top 20 %: usamos hacia arriba (99 de 492 en E1 · 141 de 702 en E2).",
-  "El GPS de la semana del 1 al 8 nov no se puede validar todavía: no hay etiquetas de esas fechas.",
-  "Las cuotas del 02 al 15 nov aún no tienen etiqueta real: no se inventan.",
-];
+/** Decisiones del modelo y la evidencia que las respalda (antes: "por confirmar con Millennium"). */
+export const DECISIONES_MODELO = [
+  {
+    decision: "Top 20 % redondeado hacia arriba",
+    respaldo: "99 de 492 contratos (E1) y 141 de 702 cuotas (E2): ningún caso en el borde queda fuera. El cupo se ajusta en Reglas de priorización.",
+  },
+  {
+    decision: "El GPS es contexto, no puntaje",
+    respaldo: "En el backtest no mejora la predicción de forma estable. Aun así es coherente: del 2 al 8 nov, los contratos priorizados pasaron el doble de días con el vehículo parado (11 % vs 5 %), una señal que el modelo nunca vio.",
+  },
+  {
+    decision: "Evalúa toda la cartera, también la que ya está en mora",
+    respaldo: "No pone arriba a un contrato solo por estar en mora: 4 de cada 10 no vuelven a atrasarse 7+ días, y aprenderlo sube el Recall de 45 % a 59,5 %. Su fuerza es la prevención: el 39 % de los atrasos viene de clientes que nunca se habían atrasado. No predice si una mora ya existente se recupera; con la regla «en mora → excluir» el cupo queda solo para prevención.",
+  },
+  {
+    decision: "Validación con backtest temporal, sin inventar etiquetas",
+    respaldo: "Entrenando solo con lo que se sabía cada semana, el 20 % priorizado capturó el 68 % de los atrasos por cuota (E2) y el 59,5 % por contrato (E1). Las cuotas de noviembre se medirán con los pagos reales cuando lleguen.",
+  },
+] as const;
 
 export const pct = (r: number, digits = 1) =>
   `${(r * 100).toLocaleString("es-PE", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;

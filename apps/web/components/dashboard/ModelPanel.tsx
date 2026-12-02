@@ -5,7 +5,7 @@ import {
   HUELLAS_GPS,
   METRICA_OFICIAL,
   MODELO,
-  PENDIENTES_SPONSOR,
+  DECISIONES_MODELO,
   VALIDACION,
   pct,
   type Entregable,
@@ -149,13 +149,19 @@ export function ModelPanel() {
           </ul>
         </section>
 
-        <section aria-labelledby="pendientes-title" className="rounded-[12px] border border-line bg-white p-5">
-          <h2 id="pendientes-title" className="text-[17px] font-semibold text-ink">
-            Por confirmar con Millennium
+        <section aria-labelledby="decisiones-title" className="rounded-[12px] border border-line bg-white p-5">
+          <h2 id="decisiones-title" className="text-[17px] font-semibold text-ink">
+            Decisiones del modelo y su respaldo
           </h2>
-          <ul className="mt-4 list-disc space-y-2 pl-5 text-[13px] leading-[1.5] text-ink-muted marker:text-line-strong">
-            {PENDIENTES_SPONSOR.map((p) => (
-              <li key={p}>{p}</li>
+          <ul className="mt-4 space-y-3">
+            {DECISIONES_MODELO.map((d) => (
+              <li key={d.decision} className="flex items-start gap-2.5 text-[13px] leading-[1.5]">
+                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden="true" />
+                <span>
+                  <span className="font-semibold text-ink">{d.decision}. </span>
+                  <span className="text-ink-muted">{d.respaldo}</span>
+                </span>
+              </li>
             ))}
           </ul>
         </section>
